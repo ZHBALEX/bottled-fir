@@ -111,7 +111,7 @@ function createRider(){
   // and smaller sprays bending back toward the points of its neighbours.
   joint('Fir, fairy lights and harness',[0,0,0],()=>{
     sweep(0x7a3d1a,[[-.967,0,0,.034],[-.4,.014,0,.054],[.841,0,0,.018]],.02,9,4);
-    const greens=[0x006d49,0x06965d,0x0e8154,0x004b35,0x14ac69];
+    const greens=[0x124a3a,0x24775c,0x206648,0x07332f,0x429478];
     for(let ring=0;ring<7;ring++){
       const count=13-ring, x=-.5+.221*ring,rad=.305-.034*ring;
       egg(0x004931,x-.15,.0,0,.155,.61*rad,.61*rad);
@@ -126,11 +126,15 @@ function createRider(){
           sweep(greens[(j+ring+3)%5],[[...tip(.51,.48),r*.14],[...tip(.73,.69,sign*.18),r*.13],
             [...tip(.918-.1*rand(),.84+rand()*.238,sign*.35),.001]],.06,5,1);
         }
-        for(let k=0;k<4;k++){
+        for(let k=0;k<8;k++){
           const u=.49+.37*rand(),col=greens[(ring+j+k)%5];
           const sign=k%2?1:-1;
           sweep(col,[[...tip(u,u*.93),r*(.066+.021*rand())],
             [...tip(u+.091+.091*rand(),u+.18+.25*rand(),sign*(.12+.24*rand())),.001]],.025,4,1);
+        }
+        if((j+ring)%3===1){
+          const frost=tip(.91,.96);
+          if(frost[1]>0)egg(0xd7efeb,...frost,.061,.016,.022,-.25,.32);
         }
         if((j+ring)%3===0)egg(j%2?gold:scarlet,...tip(.87,.98),.038,.036,.038,0,1);
         egg(0xffcc49,...tip(.68,.93),.018,.018,.018,0,2);
@@ -138,6 +142,11 @@ function createRider(){
     }
     for(const side of [-1,1]){
       cord(gold,[[.25,.27,side*.128],[.40,.162,side*.134],[.66,.095,side*.084],[.80,.02,0]],.009);
+    }
+    // A fine spiral of gold beads, just outside the layered fir tips.
+    for(let k=0;k<86;k++){
+      const f=k/85,a=27*f,r=.266*(1-f)+.043;
+      egg(k%4?brass:gold,-.79+1.47*f,r*cos(a),r*sin(a),.014,.014,.014,0,k%4?.85:2);
     }
     egg(brass,.777,0,0,.022,.059,.056,0,.9);
   });
@@ -216,6 +225,18 @@ function createRider(){
       egg(white,.154,.191,s*.081,.043,.017,.039,-.23);
       egg(white,.218,.051,s*.064,.064,.041,.074,-.33);
     }
+    // Wire spectacles, catchlights, and tapered locks around the chin.
+    for(const s of [-1,1]){
+      const lens=new T.TorusGeometry(.048,.005,6,22);
+      lens.rotateY(1.23*s);
+      bake(lens,gold,.87,.192,.136,s*.074);
+      egg(white,.189,.161,s*.065,.009,.009,.009);
+      for(let j=0;j<5;j++){
+        const z=s*(.02+j*.033);
+        sweep(j%2?0xeddcc9:white,[[.221,.012,z,.032],[.218,-.046,z,.026],
+          [.177,-.119+j*.013,z*.76,.018],[.134,-.14+j*.012,z*.58,.002]],.018,7);
+      }
+    }
     egg(0x8e2c19,.254,.009,0,.025,.027,.034);
     egg(0xff8e65,.207,.097,0,.061,.05,.06,0,.07);
     sweep(scarlet,[[.003,.224,0,.185],[-.03,.322,0,.15],
@@ -225,6 +246,7 @@ function createRider(){
       const a=tau*i/16;
       egg(white,.013+.172*cos(a),.221-.016*cos(a),.165*sin(a),.055,.049,.055);
     }
+    cord(gold,[[.185,.27,0],[.11,.27,.14],[0,.27,.185],[-.15,.27,.127],[-.18,.27,0]],.008);
     egg(white,-.366,.281,.033,.079,.082,.079);
   });
 

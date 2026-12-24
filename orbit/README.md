@@ -4,6 +4,14 @@
 
 拖动旋转，滚轮或双指缩放，双击恢复跟随。点亮点可跳到飞越前一刻。空格暂停，R 重播，F 切换跟随。单文件 index.html 包含所有资源，可离线打开，需要 WebGL 2。
 
-地表来自 [NASA Earth Observatory · Blue Marble Next Generation](https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/base-topography-bathymetry/) 2004 年 12 月的 [全球地形与海底地形合成图](https://assets.science.nasa.gov/content/dam/science/esd/eo/images/bmng/bmng-topography-bathymetry/december/world.topo.bathy.200412.3x5400x2700.jpg)。着色器用灰阶显示地表，按设备 UTC 时间近似计算太阳赤纬、时差及晨昏线。飞越七城的 86 秒动画为虚构航程。
+地表来自 [NASA Earth Observatory · Blue Marble Next Generation](https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/base-topography-bathymetry/) 2004 年 12 月的 [全球地形与海底地形合成图](https://assets.science.nasa.gov/content/dam/science/esd/eo/images/bmng/bmng-topography-bathymetry/december/world.topo.bathy.200412.3x5400x2700.jpg)。着色器用灰阶显示地表，按设备 UTC 时间近似计算太阳赤纬、时差及晨昏线。飞越十一站的 100 秒动画为虚构航程。
 
 仓库根目录运行 node orbit/build.mjs 和 node orbit/test.cjs 即可构建并检查。route.js 管理坐标和时序，rider.js 生成骑手和松树，globe.js 管理明暗，flight.js 管理镜头和交互。使用仓库内的 Three.js r180。
+
+## 专属贺卡
+
+打开[制卡页](https://zhbalex.github.io/bottled-fir/orbit/make.html)，填写称呼、选择性填写经纬度并复制链接。链接片段用 to 保存称呼，每组 pin 保存纬度和经度。信息随链接分享，未经加密。制卡页不会保存收件人名单，也不会发送消息。
+
+默认增加 Washington DC、Charlottesville、Orlando（代表佛州）及 UCLA。临时加站只影响这份链接，长期增加的地点写在 places.js 的 extraStops 数组里，再执行构建和测试。按最少增加的球面距离插入新站并延长航程。
+
+ocean.js 用随时间变化的二维流函数平流粒子。灰色流迹只在海域显示，用于艺术表达，不代表实测海流。

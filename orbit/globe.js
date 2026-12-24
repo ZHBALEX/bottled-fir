@@ -25,7 +25,7 @@ const lightMath=`
     return sin(p+sin(p.yzx*1.37+cos(p.zxy*1.28)));
   }`;
 const earthFragment=lightMath+`
-  uniform sampler2D dayMap;
+  uniform sampler2D dayMap, currents;
   void main(){
     vec3 p=normalize(local),N=normalize(eyeN);
     float facing=sat(N.z),edge=1.-facing;
@@ -48,6 +48,9 @@ const earthFragment=lightMath+`
     c+=vec3(.042,.052,.064)*pow(edge,1.65);
     c+=vec3(.45,.53,.64)*pow(edge,7.)*(.24+.7*lit);
     c+=vec3(.35,.43,.52)*pow(edge,27.);
+    float stream=texture2D(currents,uv).r;
+    float ocean=(1.-smoothstep(.01,.34,land))*smoothstep(.012,.065,base.b-base.r);
+    c+=vec3((stream-.085)*(.040+.046*lit)*ocean*smoothstep(.13,.55,facing));
     gl_FragColor=vec4(c,1.);
   }`;
 function makeGlobe(maps){
@@ -59,6 +62,7 @@ function makeGlobe(maps){
     map.anisotropy=2;
     u[name]={value:map};
   }
+  const ocean=makeOcean();u.currents={value:ocean.tex};
   const body=new T.Group(),spin=new T.Group();
   body.add(spin);
   function sphere(radius,fragmentShader,glass=false){
@@ -69,5 +73,5 @@ function makeGlobe(maps){
   }
   sphere(1,earthFragment);
   u.solar={value:new T.Vector3()};u.pixels={value:0};
-  return {body,spin,u};
+  return {body,spin,u,ocean};
 }

@@ -1,5 +1,11 @@
 const by=id=>document.getElementById(id);
 const media=matchMedia('(max-width:900px)');
+window.addEventListener('hashchange',()=>location.reload());
+if(recipient){
+  by('greeting').textContent='Merry Christmas,';
+  by('recipient').textContent=recipient;
+  document.querySelector('.card').classList.add('personal');
+}
 function run(maps){
   const T=THREE,stage=by('stage'),canvas=by('world'),hud=by('marks'),back=by('sky');
   const ctx=hud.getContext('2d'),sky=back.getContext('2d');
@@ -82,7 +88,7 @@ function run(maps){
       fv+=(-154*force-6.7*fv)*dt/4;
       force=clamp(force+fv*dt/4,-.135,.135);
     }
-    lit.clock.value=now;
+    lit.clock.value=now;globe.ocean.update(now);
     lit.bounce.value=Math.abs(force)*8;
     lit.pixels.value=scale*ratio*quality*.013;
     globe.body.scale.set(1+.58*force,1-force,1+.46*force);
@@ -108,7 +114,7 @@ function run(maps){
     if(Math.abs(dx)>.32)dir=Math.sign(dx);
     const ang=clamp(Math.atan2(-dy*dir,Math.abs(dx)),-.49,.49);
     bank=mix(bank,ang,1-Math.exp(-6.7*dt));
-    const size=Math.min(scale*.091+6,(small?32:48)*zoom**.42);
+    const size=Math.min(scale*.071+5,(small?26:38)*zoom**.83);
     const lift=(3*Math.sin(2.83*now)+2*Math.cos(1.21*now))*unit;
     obj.position.copy(loc).applyMatrix4(projection);
     obj.position.y+=lift/scale;

@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>圣诞贺卡 · 制作专属链接</title>
+<style>
+*{box-sizing:border-box}body{background:#080909;color:#f2efe9;margin:0;font:15px/1.7 system-ui,sans-serif}
+main{width:min(1080px,90%);margin:6vh auto;display:grid;grid-template-columns:1fr 1.35fr;gap:5vw;align-items:center}
+em{color:#e7cca2}h1{font:normal clamp(32px,4vw,49px) Georgia,serif;margin:.3em 0 .5em}small,p{color:#aba9a5;font-size:13px}
+label{display:block;margin:19px 0 5px}input,textarea{font:inherit;display:block;width:100%;color:inherit;background:#151719;border:1px solid #363736;padding:10px 13px;border-radius:9px}
+textarea{resize:vertical;font-size:14px}[hidden]{display:none}button,a{font:inherit;text-decoration:none;border-radius:24px;padding:9px 18px;border:none;background:#edd6b1;color:#191713;cursor:pointer;margin-right:8px;display:inline-block}a{background:#242527;color:white}
+iframe{width:100%;height:min(78vh,730px);border:1px solid #242424;border-radius:18px;background:black}
+#note{color:#e5c293;min-height:25px}#link{margin:17px 0;color:#c6c6c6;font-size:13px}
+@media(max-width:740px){main{grid-template-columns:1fr;margin:4vh auto}iframe{height:480px}}
+</style>
+<main>
+<section><small>圣诞贺卡　 /　2026</small><h1>Merry <em>Christmas</em></h1>
+<label for="who">收件人称呼</label><input maxlength="45" id="who" placeholder="Professor Dong" value="Professor Dong" autocomplete="off">
+<label for="pins">额外地点（选填）</label>
+<textarea id="pins" rows="3" placeholder="48.8566, 2.3522"></textarea>
+<p>每行一组纬度、经度，南纬和西经用负数。默认的 11 站都会保留。最多再加 30 站。</p>
+<p>名字和坐标保存在链接中，拿到链接的人都能看到。请避免填入私人住址。</p>
+<input id="link" readonly aria-label="专属链接">
+<button id="copy">复制链接</button><a id="view" target="_blank" rel="noopener">打开贺卡 ↗</a>
+<div id="note" role="status"></div></section>
+<iframe title="贺卡预览"></iframe>
+</main>
+<script>
+const el=id=>document.getElementById(id);
+let timer;
+function refresh(){
+  clearTimeout(timer);
+  const hash=new URLSearchParams(),name=el('who').value.trim();
+  if(name)hash.set('to',name);
+  const lines=el('pins').value.split(/\n/).map(s=>s.trim()).filter(Boolean);
+  let bad=lines.length>30;
+  for(const line of lines){
+    const pair=line.split(/[,，\s]+/);
+    const [lat,lon]=pair.map(Number);
+    if(pair.length!==2||!pair.every(s=>/^-?\d+(\.\d+)?$/.test(s))||Math.abs(lat)>90||Math.abs(lon)>180){bad=true;break}
+    hash.append('pin',pair.join(','));
+  }
+  el('note').textContent=bad?'请检查经纬度格式、范围和行数。':'';
+  el('copy').disabled=bad;el('view').hidden=bad;
+  if(bad){el('link').value='';el('view').removeAttribute('href');return}
+  const url=new URL(location.protocol==='file:'?'./index.html':'./',location.href);
+  url.hash=hash.toString();
+  url.search="?v=11";
+  el('link').value=new URL(url.search+url.hash,"https://zhbalex.github.io/bottled-fir/orbit/").href;el('view').href=url.href;
+  timer=setTimeout(()=>{
+    const frame=document.querySelector('iframe');
+    // Rebuild the route when the fragment alone changes.
+    const next=frame.cloneNode(false);next.src=url.href;frame.replaceWith(next);
+  },420);
+}
+el('copy').onclick=async()=>{
+  try{await navigator.clipboard.writeText(el('link').value);el('note').textContent='链接已复制。'}
+  catch{el('link').select();el('note').textContent='链接已选中，请手动复制。'}
+};
+for(const id of ['who','pins'])el(id).oninput=refresh;
+refresh();
+</script></html>
