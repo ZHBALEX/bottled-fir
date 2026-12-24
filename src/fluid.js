@@ -1,6 +1,7 @@
 // A vertical section in vessel coordinates, y down. Distances are drawing
 // units, time is simulated seconds, velocities are relative to the bottle.
 const CELL=8, NX=48, NY=66, N=NX*NY, OX=-192, OY=-272, DT=1/90;
+const FULL_LEVEL=104;
 const MOUTH=-240, FLOOR=224, RIM=36, WIDTH=312;
 const bound=(v,a,b)=>Math.max(a,Math.min(b,v));
 const field=()=>new Float32Array(N);
@@ -46,7 +47,7 @@ class Liquid {
   }
   clear(){
     this.n=0;
-    for(let y=FLOOR-2;y>=-136;y-=4)for(let x=-154;x<=154;x+=4){
+    for(let y=FLOOR-2;y>=-FULL_LEVEL;y-=4)for(let x=-154;x<=154;x+=4){
       if(Math.abs(x)>radiusAt(y)-1.5)continue;
       const i=this.n++;
       this.x[i]=x;this.y[i]=y;this.id[i]=i;
@@ -58,7 +59,7 @@ class Liquid {
     this.grid(true);
     for(let i=0;i<this.cells;i++){
       const k=this.list[i];
-      this.p[k]=Math.max(0,(OY+((k/NX|0)+1)*CELL+136)/CELL)*1180*DT;
+      this.p[k]=Math.max(0,(OY+((k/NX|0)+1)*CELL+FULL_LEVEL)/CELL)*1180*DT;
     }
     this.prevCork=true;
     this.treespeed=0;this.bend=0;this.sway=0;this.twigSpeed=0;this.coupling=0;

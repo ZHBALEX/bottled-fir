@@ -21,20 +21,25 @@
   <div class="status"><i></i><span id="live">Studio live</span><small>WebGL 2.0</small><button id="expand" data-ico="expand" title="Fullscreen" aria-label="Fullscreen"></button></div>
 </header>
 <section class="stage" aria-label="3D Christmas jelly sculpture">
-  <canvas id="art" tabindex="0" aria-label="Drag to orbit the sculpture, scroll to zoom, tap the tree to wobble. Select the cork to pull it."></canvas>
+  <canvas id="art" tabindex="0" aria-label="Drag and release the bottle to toss it. Swipe the water to make waves. Pull out the cork. Drag the background to orbit."></canvas>
   <img id="poster" alt="Still rendering of the bottled fir" hidden>
+  <div class="touch-note">Drag the bottle · Swipe the water · Pull the cork</div>
   <div id="message" role="status"></div>
 </section>
 <section class="intro">
   <div class="eyebrow">Material studies <span>/</span> Nº 02</div>
   <h1>Christmas<br> <em>Jelly<span>.</span></em></h1>
-  <p>A little evergreen in a bottle<br>of winter water.</p>
+  <p>Grab the bottle and flick it.<br>Run a finger across the water.</p>
 </section>
 <section class="panel" aria-label="Specimen controls">
   <button class="title" id="panel-btn" aria-expanded="true" aria-controls="tools"><span>Specimen controls</span><i data-ico="controls"></i></button>
   <div id="tools">
+    <div class="tree-mode" role="group" aria-label="Tree style">
+      <button id="fir" aria-pressed="true">Natural fir</button>
+      <button id="jelly" aria-pressed="false">Jelly tree</button>
+    </div>
     <div class="label">Colourway <em id="colour">Pine</em></div>
-    <div class="palette" role="group" aria-label="Jelly colour"></div>
+    <div class="palette" role="group" aria-label="Tree colour"></div>
     <section class="tune">
       <label><span>Softness</span><output for="soft">68%</output><input id="soft" type="range" value="68" min="0" max="100"></label>
       <label><span>Bottle tilt</span><output for="angle">0°</output><input id="angle" type="range" min="-180" max="180" value="0"></label>
@@ -62,16 +67,17 @@
   <em id="species">Bottled fir</em>
 </section>
 <footer>
-  <div><i data-ico="mouse"></i><span>Drag to orbit</span><span>Scroll to zoom</span><span>Tap to wobble</span></div>
+  <div><i data-ico="mouse"></i><span>Drag glass to toss</span><span>Pull the cork</span><span>Drag background to orbit</span></div>
   <div class="data"><i data-ico="pulse"></i><span id="water">Water 100%</span><span id="motion">At rest</span><button id="about" aria-label="How to play" data-ico="info"></button></div>
 </footer>
 <dialog id="notes">
   <form method="dialog"><button aria-label="Close" data-ico="close"></button></form>
   <div class="eyebrow">Field notes</div>
   <h2>Play with the fir</h2>
-  <p>Drag anywhere on the stage to turn the view. Use two fingers or scroll to zoom. Tap the tree to make it wobble. Select <b>Bottle</b> to see the jelly by itself.</p>
-  <p>Tap the cork, then use <b>Flip over</b> to pour. Put the cork back to stop the flow. <b>Refill</b> returns the bottle upright.</p>
-  <p>The glass, fir and fish are 3D models. A lightweight two-dimensional fluid simulation drives the water level, circulation and branch motion. The fish are little glass ornaments.</p>
+  <p>Grab the bottle with a finger or mouse. Lift and release it, or flick it sideways to send a wave across the tree. Trace the waterline to make ripples.</p>
+  <p>Pull the cork up, then twist the bottle with two fingers or use <b>Flip over</b>. Tap the cork to seal it. <b>Refill</b> brings everything back upright.</p>
+  <p>Drag the background to look around. Pinch or scroll to zoom. Hold Shift while dragging to tilt. Double-tap to restore the view.</p>
+  <p>Switch between <b>Natural fir</b> and <b>Jelly tree</b>. The fish follow the current and retreat into cover as the water drains.</p>
 </dialog>
 <noscript>Enable JavaScript to play with the sculpture.</noscript>
 </main>

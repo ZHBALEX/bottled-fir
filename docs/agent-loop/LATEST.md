@@ -1,1 +1,1 @@
-[github-pages · 发布准备及六项测试通过](reports/20261224T211321Z-github-pages.md)
+[direct-manipulation · 交互与渲染改版，10 项测试通过](reports/20261224T213140Z-direct-manipulation.md)

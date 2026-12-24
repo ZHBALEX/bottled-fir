@@ -39,10 +39,10 @@ h1 span{color:var(--teal)}
 .eyebrow b{font-weight:400}
 .caption em{display:block;margin-top:5px;font-size:clamp(21px,1.7vw,28px);letter-spacing:-.035em}
 .stage{position:absolute;left:49%;top:4%;bottom:3%;width:55%;transform:translateX(-50%);user-select:none}
-canvas{display:block;width:100%;height:100%;cursor:grab;touch-action:none;-webkit-tap-highlight-color:transparent}
+canvas{-webkit-touch-callout:none;user-select:none;-webkit-user-select:none;display:block;width:100%;height:100%;cursor:grab;touch-action:none;-webkit-tap-highlight-color:transparent}
 canvas:focus-visible{outline-offset:-5px}
 canvas.drag{cursor:grabbing}
-canvas.hit{cursor:pointer}
+canvas.hit:not(.drag){cursor:pointer}
 #poster{width:100%;height:100%;object-fit:contain;mix-blend-mode:multiply}
 #message{position:absolute;bottom:8%;left:50%;padding:9px 16px;color:#fff;background:#1d4038ed;border-radius:24px;font-size:13px;white-space:nowrap;opacity:0;pointer-events:none;transform:translate(-50%,8px);transition:.22s}
 #message.show{transform:translate(-50%,0);opacity:1}
@@ -115,3 +115,20 @@ dialog form{float:right}dialog h2{letter-spacing:-.05em;font-size:33px;margin-to
 }
 @media(max-width:400px){.stage{height:55svh}.intro{margin-top:15px}header{height:57px}.status{font-size:11px}.data{gap:9px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
+.tree-mode{display:grid;grid-template-columns:1fr 1fr;gap:3px;margin:0 0 15px;background:#eeefe9;padding:3px;border-radius:10px}
+.tree-mode button{height:32px;letter-spacing:.005em;font-size:13px;color:#5d6762;border-radius:8px}
+.tree-mode button[aria-pressed=true]{color:#105948;background:#fffefb;box-shadow:0 1px 4px #334a3926;font-weight:600}
+.touch-note{display:none;pointer-events:none;color:#4b655a;font-size:13px;letter-spacing:.004em}
+@media(min-width:901px) and (min-aspect-ratio:11/10) and (max-height:850px){
+  .title{height:48px}.tree-mode{margin-bottom:9px}
+  #tools>section{margin-top:10px;padding-top:10px}
+  .moves button{height:42px}.playback{padding-bottom:12px}
+  .tune{gap:4px}.palette{margin-top:7px}
+}
+@media(max-width:900px),(max-aspect-ratio:11/10){
+  .stage{margin:0 0 24px}
+  .touch-note{display:block;position:absolute;bottom:-6px;text-align:center;width:100%}
+  .tree-mode button{height:39px}
+  .panel{padding-bottom:env(safe-area-inset-bottom)}
+}
+@media(max-width:350px){.touch-note{font-size:11.5px}}

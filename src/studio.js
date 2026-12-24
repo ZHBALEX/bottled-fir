@@ -5,7 +5,7 @@ function studioScene(inside) {
   scene.add(stand);stand.add(root);root.add(decor);
   const u=v=>({value:v}),vec=THREE.Vector2;
   const colors=recipes.map(r=>r.slice(2).map(srgb));
-  const shared={time:u(0),pixels:u(new vec()),pixelScale:u(1),normal2:u(new vec(0,1)),waterline:u(136),waveSize:u(0)};
+  const shared={time:u(0),pixels:u(new vec()),pixelScale:u(1),normal2:u(new vec(0,1))};
   const colorKeys=['base','tint','deep','lacquer'];
   colorKeys.forEach((k,i)=>shared[k]=u(colors[0][i].clone()));
   const mats=materialShop(shared,inside);
@@ -32,7 +32,10 @@ function studioScene(inside) {
     const full=m.bottle;
     const center=full?15:-46;
     const distance=1370;
-    const span=Math.max(full?660:454,(full?586:370)*h/w)/view.zoom;
+    // Leave headroom for throws without moving the camera under a slow grab.
+    const air=bound((-m.z-34)*1.5,0,152);
+    const span=Math.max((full?686:480)+air,(full?566:405)*h/w,
+      (2*Math.abs(m.x)+(full?428:297))*h/w)/view.zoom;
     camera.fov=Math.atan(.5*span/distance)*360/Math.PI;
     camera.aspect=w/h;camera.updateProjectionMatrix();
     const pitch=view.pitch,yaw=view.yaw+m.rotation;
@@ -41,18 +44,19 @@ function studioScene(inside) {
     camera.lookAt(0,center,0);
     shared.time.value=m.time;shared.pixels.value.set(w,h);shared.pixelScale.value=h*distance/span;
     colorKeys.forEach((k,i)=>shared[k].value.lerp(colors[m.palette][i],1-Math.exp(-dt*7.4)));
-    root.rotation.z=-m.angle;root.position.y=-m.z;
+    root.rotation.z=-m.angle;
+    root.position.set(m.x*Math.cos(m.travelYaw),-m.z,-m.x*Math.sin(m.travelYaw));
     decor.visible=full;
     const blend=Math.abs(Math.sin(m.angle));
-    floor.position.y=(full?-241:-215)+20*blend**2;
+    floor.position.set(root.position.x,(full?-241:-215)+20*blend**2,root.position.z);
     floor.scale.setScalar(full?1:.70);
-    shadow.uniforms.weight.value=(full?.86:.60)*(.26+.74*Math.max(0,Math.cos(m.angle)))*(1+m.z/125)*Math.min(1,view.pitch*12);
-    fir(m.s.bend,m.s.sway,m.time,m.kick);
-    garden(m.time,m.s.bend,m.s.sway);
+    shadow.uniforms.weight.value=(full?.86:.60)*(.26+.74*Math.max(0,Math.cos(m.angle)))*bound(1+m.z/158,.12,1)*Math.min(1,view.pitch*12);
+    fir(m.s.bend,m.s.sway,m.time,m.kick,m.jelly,m.angle);
     bottle.update(m,dt);
+    garden(m.time,m.s.bend,m.s.sway,m,bottle.depth);
     scene.updateMatrixWorld(true);camera.updateMatrixWorld();
   }
-  return {scene,camera,view,update,cork:bottle.plug,root,shared};
+  return {scene,camera,view,update,cork:bottle.plug,root,shared,bottle};
 }
 function webglView(canvas){
   const context=canvas.getContext('webgl2',{alpha:true,antialias:true,powerPreference:'high-performance'});
@@ -60,7 +64,7 @@ function webglView(canvas){
   const renderer=new THREE.WebGLRenderer({canvas,context,alpha:true,antialias:true});
   const buffer=new THREE.WebGLRenderTarget(1,1);
   const art=studioScene(buffer.texture);
-  const {camera,scene}=art;
+  const {camera,scene,view}=art;
   const dims=new THREE.Vector2();
   let quality=1;
   function resize(){
@@ -73,18 +77,56 @@ function webglView(canvas){
   new ResizeObserver(resize).observe(canvas);resize();
   function render(m,dt){
     art.update(m,dt,dims.x,dims.y);
-    camera.layers.set(1);renderer.setRenderTarget(buffer);
-    renderer.setClearColor(0xfaf6e8,1);renderer.render(scene,camera);
+    if(m.jelly){
+      camera.layers.set(1);renderer.setRenderTarget(buffer);
+      renderer.setClearColor(0xfaf6e8,1);renderer.render(scene,camera);
+    }
     camera.layers.set(0);renderer.setRenderTarget(null);
     renderer.setClearColor(0x000000,0);renderer.render(scene,camera);
   }
-  // Ray-pick in world space, so the cork remains clickable from the back.
+  // Intersect the physical glass first. Only a down event needs the
+  // high-resolution wave geometry; move events reuse the grabbed plane.
   const ray=new THREE.Raycaster();
-  function corkHit(x,y) {
+  function aim(x,y){
     const r=canvas.getBoundingClientRect();
     ray.setFromCamera({x:(x-r.left)*2/r.width-1,y:1-(y-r.top)*2/r.height},camera);
-    return ray.intersectObject(art.cork,true).length>0;
+    return r;
+  }
+  function corkHit(x,y){
+    aim(x,y);return ray.intersectObject(art.cork,true).length>0;
+  }
+  function pick(x,y,m){
+    const r=aim(x,y),yaw=view.yaw+m.rotation;
+    const scale=2*1370*Math.tan(.5*camera.fov*RAD)/r.height;
+    const width=scale*r.width;
+    const center=art.root.position.clone().project(camera);
+    const rx=(x-r.left-.5*(1+center.x)*r.width)*scale;
+    const ry=(y-r.top-.5*(1-center.y)*r.height)*scale;
+    const hit={kind:'orbit',scale,rx,ry,yaw,width};
+    if(!m.bottle){
+      if(Math.abs(ry+42)<183 && Math.abs(rx)<bound(119+(ry-80)*.41,32,125))hit.kind='body';
+      return hit;
+    }
+    if(ray.intersectObject(art.cork,true).length){
+      hit.kind='cork';
+      const a=new THREE.Vector3(0,250,0),b=new THREE.Vector3(0,290,0);
+      art.root.localToWorld(a).project(camera);art.root.localToWorld(b).project(camera);
+      hit.axis=Math.atan2((b.x-a.x)*r.width,(b.y-a.y)*r.height);
+      return hit;
+    }
+    if(m.s.n){
+      const surface=art.bottle.meniscus;
+      surface.geometry.computeBoundingSphere();
+      for(const crossing of ray.intersectObject(surface,false)){
+        const pt=art.root.worldToLocal(crossing.point);
+        if(pt.y>240||pt.y< -224||Math.hypot(pt.x,pt.z)>radiusAt(-pt.y)+.5)continue;
+        const n=art.shared.normal2.value;
+        return {...hit,kind:'water',u:n.y*pt.x-n.x*pt.y,z:pt.z,h:n.x*pt.x+n.y*pt.y};
+      }
+    }
+    if(ray.intersectObject(art.bottle.shell,false).length)hit.kind='body';
+    return hit;
   }
   function adaptive(){if(quality>.69){quality*=.85;resize()}}
-  return {render,view:art.view,corkHit,adaptive};
+  return {render,view:art.view,corkHit,pick,adaptive};
 }

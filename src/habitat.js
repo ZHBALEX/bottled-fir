@@ -1,5 +1,5 @@
-// The two little fish are glass charms within the bottle. Their motion is
-// decorative, separate from the water markers that can escape at the neck.
+// Local coordinates in the bottle, with +Y towards the opening. The fish
+// sample the velocity grid but never become fluid markers at the neck.
 function buildHabitat(parent, mats) {
   const T=THREE, {sin,cos,PI}=Math, tau=2*PI;
   let seed=5211;
@@ -139,20 +139,122 @@ function buildHabitat(parent, mats) {
       fan.add(honey,unit,-6.75,side*3.23,0,5.81,2.3,1.82,0,0,-side*.59);
     }
     body.finish(root);fan.finish(tail);
-    return {root,tail,direction};
+    root.name=direction>0?'Goldfish 1':'Goldfish 2';
+    return {root,tail,direction,velocity:new T.Vector3(),radius:27*scale};
   }
   const pair=[fish(1,1.32),fish(-1,1.12)];
-  function update(time,bend=0,sway=0) {
-    plants.rotation.y=.004*sway+.0015*bend+.013*sin(time*.83);
-    for(const {root,tail,direction:d} of pair){
-      const phase=time*(d>0?1.38:1.16)+(d>0?0:2.1);
-      root.position.set(-d*(88+4.2*cos(phase))+.19*bend,(d>0?39:76)+5*sin(phase)+.32*sway,
-        44+6*sin(phase*.65));
-      root.rotation.set(.084*sin(phase),-PI/2+d*(.90+.25*sin(phase*.86)),.12*sin(phase+.85)+sway*.009,'YXZ');
-      tail.rotation.y=.55*sin(time*5.45+d)+.09*sin(phase);
-      tail.rotation.z=.12*sin(time*3.2);
+  const target=new T.Vector3(),desired=new T.Vector3(),rollAxis=new T.Vector3(0,0,1);
+  const separation=new T.Vector3();
+  let last=-1,generation;
+
+  // The folded tail is the point farthest from the pivot. Sample the upper
+  // hemisphere enclosing it, so a trough can never uncover a fin while the
+  // centre still appears to be wet. The two axes in the surface are Z and
+  // the tangent (ny,-nx). Use the same wave field as the meniscus.
+  const probes=[[0,0,1]];
+  for(let j=1;j<=4;j++){
+    const a=PI*j/8;
+    for(let i=0;i<j*6;i++){
+      const b=tau*i/(j*6);
+      probes.push([sin(a)*cos(b),sin(a)*sin(b),cos(a)]);
     }
   }
-  update(0);
+  function clearance(p,r,nx,ny,depth){
+    let margin=Infinity;
+    for(const [u,v,h] of probes){
+      const wet=depth(p.x+r*(ny*u+nx*h), p.y+r*(ny*h-nx*u), p.z+r*v);
+      margin=Math.min(margin,wet);
+    }
+    return margin;
+  }
+  // Alternate projections keep a swimmer in the annulus between the outer
+  // needles and glass while the usable water volume changes around it.
+  function submerge(f,bend,nx,ny,depth){
+    const p=f.root.position,r=f.radius;
+    for(let j=0;j<8;j++){
+      p.y=bound(p.y,-120,125);
+      const dist=Math.hypot(p.x,p.z);
+      if(dist<.001){p.z=90;continue}
+      const tree=Math.max(57,80-.31*p.y)+Math.max(0,p.x/dist*bend)*tipWeight(-p.y);
+      // Conservative tangent to the curved shoulder, inset by the body radius.
+      const edge=Math.min(154-r,378-1.96*p.y-2*r);
+      const k=bound(dist,Math.min(tree,edge),edge)/dist;
+      p.x*=k;p.z*=k;
+      const margin=clearance(p,r,nx,ny,depth);
+      if(margin>=4) return true;
+      if(j===7 || !Number.isFinite(margin))break;
+      p.x-=nx*(8-margin);p.y-=ny*(8-margin);
+    }
+    return false;
+  }
+
+  function update(time,bend=0,sway=0,model,depth){
+    plants.rotation.y=.004*sway+.0015*bend+.013*sin(time*.83);
+    if(!model || !depth || !model.bottle){
+      for(const f of pair)f.root.visible=false;
+      last=-1;
+      return;
+    }
+    const water=model.s,fill=water.n/water.initial;
+    const reset=last<0 || time<last || model.generation!==generation;
+    if(!reset && time===last)return;
+    const dt=reset?0:bound(time-last,0,.08);
+    last=time;generation=model.generation;
+    const angle=model.angle,c=cos(angle),s=sin(angle);
+    const retreat=bound((.83-fill)/.32,0,1);
+    separation.subVectors(pair[0].root.position,pair[1].root.position);
+    const space=separation.length();
+    separation.normalize().multiplyScalar(Math.max(0,86-space)*2.4);
+    for(const f of pair){
+      const {root,tail,direction:d,velocity:v}=f,p=root.position;
+      if(fill<=.18){root.visible=false;continue}
+      // Each swimmer explores an arc in front of the tree, then seeks
+      // cover at its back as water drains. Current modifies the velocity,
+      // not a pre-recorded position. Invert Y only at the grid boundary.
+      const phase=time*(d>0?.54:.42)+(d>0?0:.14);
+      const azimuth=-d*((1.02-.57*sin(phase))*(1-retreat)+2.77*retreat);
+      const reach=102+10*cos(phase)+4*sin(phase*2.65);
+      target.set(reach*sin(azimuth),(d>0?17:54)+10*sin(phase*1.62+d*.38),reach*cos(azimuth));
+      target.x+=42*s*retreat;target.y-=93*c*retreat;
+      if(reset){
+        p.copy(target);v.set(0,0,0);f.yaw=-PI/2+d*.95;f.pitch=0;f.beat=d;
+      }
+      const [u,w]=water.at(p.x,-p.y);
+      desired.subVectors(target,p).multiplyScalar(3+2*retreat).clampLength(0,82+86*retreat);
+      if(!reset)desired.addScaledVector(separation,d);
+      desired.x+=.57*u;desired.y-=.57*w;
+      v.lerp(desired,1-Math.exp(-7*dt));
+      p.addScaledVector(v,dt);
+      root.visible=submerge(f,bend,-s,c,depth);
+
+      // Face the swimming direction with a finite turning rate. The local
+      // counter-rotation keeps the dorsal fin upright during a bottle flip.
+      const vx=c*v.x+s*v.y,vy=c*v.y-s*v.x;
+      const speed=Math.hypot(vx,v.z);
+      if(speed>2){
+        const turn=-Math.atan2(v.z,vx)-f.yaw;
+        f.yaw+=bound(Math.atan2(sin(turn),cos(turn))*4.5,-3.6,3.6)*dt;
+      }
+      f.pitch+=(bound(Math.atan2(vy,speed+7),-.43,.43)-f.pitch)*(1-Math.exp(-4*dt));
+      f.beat+=dt*(5.25+Math.min(8,.081*v.length()));
+      root.rotation.set(.08*sin(phase*2),f.yaw+.057*sin(f.beat),f.pitch,'YXZ');
+      root.rotateOnWorldAxis(rollAxis,angle);
+      tail.rotation.y=.61*sin(f.beat-.7);
+      tail.rotation.z=.11*sin(.43*f.beat);
+    }
+    // A fast roll can squeeze them together faster than steering responds.
+    // Separate the pair, then check both displaced envelopes against water.
+    const [a,b]=pair;
+    for(let j=0;j<3 && a.root.visible && b.root.visible;j++){
+      separation.subVectors(a.root.position,b.root.position);
+      const distance=separation.length();
+      if(distance>=54)break;
+      if(distance<.01)separation.z=1;
+      separation.normalize().multiplyScalar((56-distance)*.5);
+      a.root.position.add(separation);b.root.position.sub(separation);
+      a.root.visible=submerge(a,bend,-s,c,depth);
+      b.root.visible=submerge(b,bend,-s,c,depth);
+    }
+  }
   return update;
 }

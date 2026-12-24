@@ -61,9 +61,9 @@ function start(){
   function meter(){
     const s=model.s,percent=Math.round(100*s.n/s.initial);
     by('condition').textContent=!model.bottle?'Unbottled':model.cork?'Sealed':s.n?'Uncorked':'Empty';
-    by('species').textContent=model.bottle?'Bottled fir':'Jelly fir';
+    by('species').textContent=model.jelly?'Jelly fir':model.bottle?'Bottled fir':'Evergreen';
     by('water').textContent=model.bottle?'Water '+(s.n&&percent===0?'<1':percent)+'%':'Tree only';
-    by('motion').textContent=model.paused?'Paused':s.flux>10 && !model.cork?'Pouring':model.dropAge>=0?'Dropping':
+    by('motion').textContent=model.paused?'Paused':model.grip?'Held':model.stopper?'Stopper':s.flux>10 && !model.cork?'Pouring':model.dropAge>=0 || model.z< -1?'Dropping':
       Math.abs(model.omega)>.03?'Tilting':s.kinetic>27?'Swirling':s.kinetic>2 || model.kick>.05?'Settling':'At rest';
   }
   function sync(){
@@ -71,6 +71,7 @@ function start(){
     document.body.classList.toggle('paused',m.paused);
     for(const [i,b] of [...palette.children].entries())pressed(b,i===m.palette);
     by('colour').textContent=recipes[m.palette][0];
+    pressed(by('fir'),!m.jelly);pressed(by('jelly'),m.jelly);
     pressed(by('glass'),m.bottle);pressed(by('spin'),m.auto);pressed(by('pause'),m.paused);pressed(by('cork'),!m.cork);
     by('live').textContent=m.paused?'Paused':'Studio live';
     by('pause').lastElementChild.textContent=m.paused?'Play':'Pause';
@@ -83,7 +84,7 @@ function start(){
     meter();
   }
   function poke(){
-    model.kick=.94;model.s.treespeed=120;model.s.twigSpeed=92;
+    model.kick=.94;model.s.treespeed=120;model.s.twigSpeed=92;model.ripple(32,61,-385,24);
   }
   for(const [index,[label,swatch]] of recipes.entries()){
     const b=document.createElement('button');b.style.setProperty('--c',swatch);
@@ -94,7 +95,9 @@ function start(){
     const m=model;
     if(by(name)?.disabled)return;
     if(!['pause','glass'].includes(name))m.paused=false;
-    if(name==='reset'){
+    if(['reset','refill','glass','drop','pause','cork','flip'].includes(name))cancelGesture();
+    if(name==='fir'||name==='jelly'){m.jelly=name==='jelly';m.kick=.19}
+    else if(name==='reset'){
       m.reset();Object.assign(view,home);zoomTarget=1;
     }else if(name==='cork'){
       m.toggle();
@@ -102,7 +105,7 @@ function start(){
     }else if(name==='pause')m.paused=!m.paused;
     else if(name==='glass'){
       m.bottle=!m.bottle;zoomTarget=1;
-      if(!m.bottle){m.cork=true;m.pull=0;m.target=0;m.angle=0;m.omega=0;m.drops.length=0}
+      if(!m.bottle){m.cork=true;m.pull=0;m.park=null;m.target=0;m.angle=0;m.omega=0;m.drops.length=0}
     }else if(name==='spin')m.auto=!m.auto;
     else if(name==='tap')poke();
     else if(name==='swirl'){m.swirl();if(!m.s.n)poke()}
@@ -115,7 +118,7 @@ function start(){
     }
     sync();
   }
-  for(const name of ['swirl','drop','flip','cork','spin','refill','glass','reset','pause'])
+  for(const name of ['fir','jelly','swirl','drop','flip','cork','spin','refill','glass','reset','pause'])
     by(name).onclick=()=>action(name);
   by('soft').oninput=e=>{model.flex=e.target.valueAsNumber/100;sync()};
   by('soft').onchange=()=>action('tap');
@@ -134,18 +137,47 @@ function start(){
       e.preventDefault();view.pitch=bound(view.pitch+(k==='arrowup'?.085:-.085),-.55,1.17);
     }
   });
-  function span(){
+  function pair(){
     const [a,b]=fingers.values();
-    return Math.max(2,Math.hypot(a.x-b.x,a.y-b.y));
+    return {span:Math.max(2,Math.hypot(a.x-b.x,a.y-b.y)),turn:Math.atan2(b.y-a.y,b.x-a.x)};
+  }
+  function cancelGesture(){
+    model.release(0,0,true);
+    model.stopper=null;drag=null;fingers.clear();
+    canvas.classList.remove('drag');
+  }
+  function stirAt(d,dx,dy,dt){
+    // Project the stroke onto the water plane. Near eye level the depth
+    // component is limited so a few pixels cannot span the whole bottle.
+    const ca=Math.cos(d.yaw),sa=Math.sin(d.yaw);
+    const dz=dy*d.scale/Math.max(.32,Math.abs(Math.sin(view.pitch)));
+    const du=dx*d.scale*ca+dz*sa;
+    d.u=bound(d.u+du,-268,268);d.z=bound(d.z+dz*ca-dx*d.scale*sa,-148,148);
+    const sn=Math.sin(model.angle),cs=Math.cos(model.angle),u=bound(du/dt,-500,500);
+    const x=cs*d.u-sn*d.h,y=-sn*d.u-cs*d.h;
+    model.stir={x,y:y+6,u:cs*u,v:-sn*u+bound(dy*d.scale/dt,-200,200),age:0};
+    if(d.dist===0 || Math.hypot(d.u-d.lastU,d.z-d.lastZ)>6){
+      model.ripple(d.u,d.z,d.dist===0?-370:-Math.min(270,90+Math.abs(u)*.41),18);
+      d.lastU=d.u;d.lastZ=d.z;
+    }
   }
   canvas.addEventListener('pointerdown',e=>{
     if(e.button!==0)return;
     canvas.setPointerCapture(e.pointerId);
-    fingers.set(e.pointerId,{x:e.clientX,y:e.clientY});
-    if(fingers.size===2)drag={pinch:span(),zoom:zoomTarget};
-    else if(fingers.size===1){
-      const cork=model.bottle&&art.corkHit(e.clientX,e.clientY);
-      drag={x:e.clientX,y:e.clientY,cork,dist:0,tilt:e.shiftKey,angle:model.target};
+    const x=e.clientX,y=e.clientY;
+    fingers.set(e.pointerId,{x,y});
+    if(fingers.size===2){
+      model.release(0,0,true);model.stopper=null;
+      const pinch=pair();
+      drag={pinch,zoom:zoomTarget,angle:model.target,lastTurn:pinch.turn,turn:0};
+    }else if(fingers.size===1){
+      const hit=art.pick(x,y,model);
+      drag={...hit,x,y,x0:x,y0:y,dist:0,angle:model.target,at:e.timeStamp,vx:0,vy:0};
+      if(e.shiftKey)drag.kind='tilt';
+      if(drag.kind!=='orbit' && model.paused){model.paused=false;sync()}
+      if(model.auto){model.auto=false;sync()}
+      if(drag.kind==='cork'){drag.pose=model.corkPose();drag.sealed=model.cork;model.park=null}
+      if(drag.kind==='water')stirAt(drag,0,0,DT);
     }
     canvas.classList.add('drag');
   });
@@ -155,30 +187,76 @@ function start(){
       return;
     }
     fingers.set(e.pointerId,{x:e.clientX,y:e.clientY});
-    if(drag.pinch){
-      if(fingers.size>=2)zoomTarget=bound(drag.zoom*span()/drag.pinch,.78,2.1);
+    const d=drag;
+    if(d.pinch){
+      if(fingers.size>=2){
+        const now=pair();
+        zoomTarget=bound(d.zoom*now.span/d.pinch.span,.78,2.1);
+        const turn=normalAngle(now.turn-d.lastTurn);
+        d.turn+=turn;d.lastTurn=now.turn;
+        if(Math.abs(d.turn)>.065 || d.twist){
+          model.target=bound(d.twist?model.target+turn:d.angle+d.turn,-Math.PI,Math.PI);
+          d.twist=true;model.paused=false;sync();
+        }
+      }
       return;
     }
-    const dx=e.clientX-drag.x,dy=e.clientY-drag.y,scale=5.5/canvas.clientWidth;
-    drag.x=e.clientX;drag.y=e.clientY;drag.dist+=Math.abs(dx)+Math.abs(dy);
-    if(drag.cork)return;
-    if(drag.tilt){
-      model.target=bound(model.target+dx*scale,-Math.PI,Math.PI);model.paused=false;sync();
+    const dx=e.clientX-d.x,dy=e.clientY-d.y;
+    const tx=e.clientX-d.x0,ty=e.clientY-d.y0;
+    const dt=bound((e.timeStamp-d.at)/1000,.004,.12);
+    d.x=e.clientX;d.y=e.clientY;d.at=e.timeStamp;d.dist=Math.max(d.dist,Math.hypot(tx,ty));
+    const gain=1-Math.exp(-dt*58);
+    d.vx+=gain*(dx*d.scale/dt-d.vx);d.vy+=gain*(dy*d.scale/dt-d.vy);
+    if(d.dist<3)return;
+    if(d.kind==='body'){
+      if(!model.grip)model.grab(d.yaw,d.rx,d.ry,bound(d.width*.5-(model.bottle?200:140),70,320),model.bottle?133:93);
+      model.drag(tx*d.scale,ty*d.scale/Math.max(.55,Math.cos(view.pitch)));
+    }else if(d.kind==='water'){
+      stirAt(d,dx,dy,dt);
+    }else if(d.kind==='cork'){
+      const ca=Math.cos(d.axis),sa=Math.sin(d.axis),dir=Math.cos(d.yaw)<0?-1:1;
+      let u=d.pose.x+dir*d.scale*(tx*ca+ty*sa),v=d.pose.y+d.scale*(ty*ca-tx*sa);
+      const lift=bound((-v-250+Math.abs(u)*.63)/39,0,1);
+      if(d.sealed && !d.free){
+        model.pull=lift;
+        if(lift>.93){d.free=true;model.cork=false;sync()}
+        else{u*=.17*lift;v=-250-39*lift}
+      }
+      if(!model.cork && Math.abs(u)<54)v=Math.min(-250,v);
+      model.stopper={x:bound(u,-184,184),y:bound(v,-320,-213),a:bound(.004*u,-.78,.78)};
+    }else if(d.kind==='tilt'){
+      model.target=bound(d.angle+tx*5.5/canvas.clientWidth,-Math.PI,Math.PI);sync();
     }else{
-      view.yaw-=dx*scale;view.pitch=bound(view.pitch+dy*3/canvas.clientHeight,-.55,1.17);
-      if(model.auto){model.auto=false;sync()}
+      view.yaw-=dx*5.5/canvas.clientWidth;view.pitch=bound(view.pitch+dy*3/canvas.clientHeight,-.55,1.17);
     }
   });
   function end(e){
     if(!fingers.has(e.pointerId))return;
     fingers.delete(e.pointerId);
-    if(e.type==='pointerup' && drag && !drag.pinch){
-      if(drag.cork)action('cork');
-      else if(drag.dist<6)action('tap');
+    const d=drag,up=e.type==='pointerup';
+    if(d && !d.pinch){
+      if(d.kind==='body'){
+        const decay=Math.exp(-Math.max(0,e.timeStamp-d.at-16)/47);
+        if(model.grip)model.release(d.vx*decay,d.vy*decay,!up);
+        else if(up && d.dist<5)action('tap');
+      }else if(d.kind==='cork'){
+        const pose=model.stopper;
+        model.stopper=null;
+        if(!up)model.cork=d.sealed;
+        else if(d.dist<4)action('cork');
+        else {
+          const close=pose&&Math.hypot(pose.x,pose.y+250)<40;
+          model.cork=d.sealed?!d.free:!!close;
+          model.parkCork(pose);
+          if(!model.cork && d.sealed)say('Twist with two fingers or use Flip over');
+        }
+        sync();
+      }
     }
     if(!fingers.size){drag=null;canvas.classList.remove('drag')}
   }
   for(const event of ['pointerup','pointercancel','lostpointercapture'])canvas.addEventListener(event,end);
+  window.addEventListener('blur',cancelGesture);
   canvas.addEventListener('wheel',e=>{
     e.preventDefault();zoomTarget=bound(zoomTarget*Math.exp(-.0011*e.deltaY),.78,2.1);
   },{passive:false});
@@ -198,7 +276,7 @@ function start(){
     raf=requestAnimationFrame(frame);
   }
   document.addEventListener('visibilitychange',()=>{
-    cancelAnimationFrame(raf);last=0;
+    cancelGesture();cancelAnimationFrame(raf);last=0;
     if(!document.hidden)raf=requestAnimationFrame(frame);
   });
   sync();frame(performance.now());
