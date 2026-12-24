@@ -1,5 +1,13 @@
 # Christmas Jelly · 瓶中圣诞树
 
+**[在线体验 Christmas Jelly](https://zhbalex.github.io/bottled-fir/)**
+
+拖动旋转，轻点让树冠回弹。用 **Swirl** 搅动水流，或点 **Pull cork** 拔掉软木塞，再点 **Flip over** 倒水。
+
+[![瓶中圣诞树的三维渲染图](preview.jpg)](https://zhbalex.github.io/bottled-fir/)
+
+## 离线运行
+
 直接双击 [index.html](index.html) 即可。它包含 Three.js、模型、着色器和界面，支持断网运行。浏览器需要支持 WebGL 2，无法使用时会显示静态预览。
 
 [瓶中树](preview.jpg) · [单独看树](docs/tree.jpg) · [粉色旋流](docs/swirl.jpg)
