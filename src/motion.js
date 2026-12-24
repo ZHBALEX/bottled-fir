@@ -7,7 +7,7 @@ class Experiment {
   }
   reset(){
     this.gravity=1;this.viscosity=.23;this.flex=.68;
-    this.palette=0;this.bottle=true;this.jelly=false;this.auto=false;
+    this.palette=0;this.bottle=true;this.jelly=false;this.festive=true;this.glassStyle=0;this.auto=false;
     this.paused=false;
     this.time=0;this.rotation=0;
     this.refill();
@@ -84,7 +84,7 @@ class Experiment {
     const ux=u-this.omega*y,vy=v+this.omega*x;
     const ca=Math.cos(this.travelYaw),sa=Math.sin(this.travelYaw);
     this.drops.push({x:x*co-y*si+this.x*ca,y:y*co+x*si+this.z,z:-this.x*sa,
-      vx:ux*co-vy*si+this.vx*ca,vy:vy*co+ux*si+this.vz,vz:-this.vx*sa,r:1.9+(id%7)*.31,life:0});
+      vx:ux*co-vy*si+this.vx*ca,vy:vy*co+ux*si+this.vz,vz:-this.vx*sa,offset:Math.sin(id*2.4)*3,r:1.9+(id%7)*.31,life:0});
   }
   move(g){
     const grip=this.grip,oldX=this.vx,oldY=this.vz;

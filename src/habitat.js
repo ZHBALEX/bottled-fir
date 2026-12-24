@@ -4,18 +4,15 @@ function buildHabitat(parent, mats) {
   const T=THREE, {sin,cos,PI}=Math, tau=2*PI;
   let seed=5211;
   const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
-  const unit=new T.SphereGeometry(1,18,12), small=new T.SphereGeometry(1,8,5);
-  const ivory=mats.toy('#fff2c8',.44), honey=mats.toy('#ffb33f',.64);
-  const fern=mats.toy('#63ad6e'), mint=mats.toy('#92d58c'), jade=mats.toy('#318466');
-  const coral=mats.toy('#e25632',.58), blush=mats.toy('#ff9877',.4);
+  const unit=new T.SphereGeometry(1,16,10);
 
   // Merge the fixed detail by material, transforming normals with the inverse
   // transpose so the tiny flattened pebbles and fins keep correct highlights.
   function batch() {
     const data=new Map(),v=new T.Vector3(),norm=new T.Matrix3(),pose=new T.Object3D();
     function add(mat,source,x=0,y=0,z=0,a=1,b=1,c=1,pitch=0,yaw=0,roll=0) {
-      if(!data.has(mat))data.set(mat,{p:[],n:[],f:[]});
-      const {p,n,f}=data.get(mat),offset=p.length/3;
+      if(!data.has(mat))data.set(mat,{p:[],n:[],f:[],uv:[]});
+      const {p,n,f,uv}=data.get(mat),offset=p.length/3;
       pose.position.set(x,y,z);
       pose.scale.set(a,b,c);
       pose.rotation.set(pitch,yaw,roll,'YXZ');
@@ -27,14 +24,17 @@ function buildHabitat(parent, mats) {
         p.push(v.x,v.y,v.z);
         v.fromBufferAttribute(normal,i).applyNormalMatrix(norm);
         n.push(v.x,v.y,v.z);
+        if(source.attributes.uv)uv.push(source.attributes.uv.getX(i),source.attributes.uv.getY(i));
+        else uv.push(0,0);
       }
       for(const i of source.index.array)f.push(i+offset);
     }
     function finish(root){
-      for(const [mat,{p,n,f}] of data){
+      for(const [mat,{p,n,f,uv}] of data){
         const g=new T.BufferGeometry();
         g.setAttribute('position',new T.Float32BufferAttribute(p,3));
         g.setAttribute('normal',new T.Float32BufferAttribute(n,3));
+        g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
         g.setIndex(f);
         root.add(new T.Mesh(g,mat));
       }
@@ -57,87 +57,171 @@ function buildHabitat(parent, mats) {
     geom.setIndex(ix);geom.computeVertexNormals();
     return geom;
   }
+  // Keep the lower layers cool and dark. A little reflected light picks
+  // out rock grain, slender veins of quartz and the tops of moss cushions.
+  const stone=mats.shader(optics+`
+    uniform vec3 rock;
+    void main(){
+      vec3 N=normalize(vN),V=normalize(-vP),p=localP;
+      float rough=noise(p*.97)+noise(p*1.79)*.48;
+      float fleck=noise(.31*p+rough*.07);
+      float seam=1.-smoothstep(.01,.095,abs(noise(p*vec3(.06,.24,.08)+rough*.052)-.48));
+      vec3 c=rock*(.72+.24*rough+.27*fleck)+seam*.043;
+      float ao=smoothstep(-214.,-205.,p.y)*.42+.58;
+      c*=ao*(.75+.47*dot(N,key)+.13*sat(N.y));
+      c+=studio(reflect(-V,N),.54)*.055+.095*spot(reflect(-V,N),key,27.);
+      gl_FragColor=vec4(c,1.);
+    }`,{rock:mats.u(srgb('#665748'))});
+  const rockTones=['#514d45','#796f5b','#685e51','#938677','#a09984','#504943'].map(hex=>{
+    const material=stone.clone();
+    material.uniforms.rock.value=srgb(hex);
+    return material;
+  });
+  const moss=mats.shader(optics+`
+    void main(){
+      vec3 p=localP,N=normalize(vN);
+      float cloud=noise(.17*p);
+      float tuft=noise(p*1.38)*.66+.34*noise(p*2.91);
+      vec3 c=mix(vec3(.095,.135,.056),vec3(.57,.62,.24),sat(tuft*.89+cloud*.57-.31));
+      c*=.61+.29*dot(N,key)+.2*N.y;
+      c*=.45+.6*smoothstep(-214.,-202.,p.y);
+      gl_FragColor=vec4(c,1.);
+    }`);
+  const grass=mats.shader(optics+`
+    void main(){
+      float h=smoothstep(-6.,23.,localP.y);
+      vec3 c=mix(vec3(.085,.153,.064),vec3(.392,.51,.178),h);
+      c+=vec3(.14,.11,.048)*(noise(localP*vec3(.72,.053,.72))-.37);
+      gl_FragColor=vec4(c*(.81+.24*dot(normalize(vN),key)+.12*h),1.);
+    }`,{},{side:T.DoubleSide});
   const ground=batch();
   const profile=[[0,-223.3],[110,-223.3],[119,-222.6],[124,-221],
     [129,-219],[131,-217],[131,-215],[128,-213],[112,-211],[80,-209],[0,-208]];
-  ground.add(mats.toy('#64977a'),new T.LatheGeometry(profile.map(pt=>new T.Vector2(...pt)),96));
-  const palette=[ivory,fern,mint,jade,mats.pearl,mats.toy('#e6c589'),mats.gold];
-  for(let i=0;i<29;i++){
-    const a=i*2.4,r=25+86*Math.sqrt(rand());
-    ground.add([fern,jade,mint][i%3],small,r*sin(a),-210-r*.036,r*cos(a),
-      16+18*rand(),5+5*rand(),11+13*rand(),0,a);
+  ground.add(stone,new T.LatheGeometry(profile.map(pt=>new T.Vector2(...pt)),96));
+  const stones=Array.from({length:5},(_,i)=>rings(8,13,(u,t)=>{
+    const y=-cos(u*PI),w=sin(u*PI)*(1+.11*sin(3*t+i)+.07*cos(4*t+3*u+i));
+    return [w*sin(t),y*(.94+.06*sin(5*t+2*i)*w),w*cos(t)];
+  }));
+  for(let i=0;i<31;i++){
+    const a=i*2.4,r=21+84*Math.sqrt(rand());
+    ground.add(moss,stones[i%5],r*sin(a),-210-r*.036,r*cos(a),
+      15+16*rand(),6+7*rand(),11+10*rand(),0,a);
   }
-  for(let i=0;i<205;i++){
-    const a=i*2.4,r=i<145?98+30*rand():16+rand()*86;
-    const w=2+rand()**2*6;
-    ground.add(palette[(rand()*palette.length)|0],small,r*sin(a),-206-.053*r+.18*w,r*cos(a),
-      w,w*(.32+.39*rand()),w*(.56+.52*rand()),.25*rand(),a,.42*(rand()-.5));
+  for(let i=0;i<344;i++){
+    const a=i*2.4,r=i<238?94+32*rand():13+rand()*90;
+    const w=1.6+rand()**3*(i%7?6:12);
+    ground.add(rockTones[(rand()*rockTones.length)|0],stones[i%5],r*sin(a),-207-.053*r+.23*w,r*cos(a),
+      w,w*(.38+.41*rand()),w*(.55+.49*rand()),.21*rand(),a,.46*(rand()-.5));
   }
-  // Fan-shaped clumps of individually swept, slightly twisted leaves.
+  const grit=new T.SphereGeometry(1,6,4);
+  for(let i=0;i<210;i++){
+    const a=rand()*tau,r=82+46*rand(),w=.62+rand()**2*2.56;
+    ground.add(rockTones[i%6],grit,r*sin(a),-207.12-r*.044+.33*w,r*cos(a),
+      w,w*.58,w*.76,rand()*.6,a);
+  }
+  ground.finish(parent);
+  // Fine, irregular whorls of bent blades, flexible at their shared base.
   const plants=new T.Group();
   plants.position.y=-210;parent.add(plants);
   const fronds=batch();
-  for(const a of [-1.37,-.64,.51,1.47,2.15,3.53,4.34]){
-    const reach=117+rand()*5;
-    for(let j=-2;j<=2;j++){
-      const height=(26+rand()*10)*(1-.17*Math.abs(j)),bend=10*j,phase=tau*rand();
-      const leaf=rings(12,7,(u,t)=>{
-        const s=Math.pow(Math.max(.00008,sin(PI*(u*.99+.01))),.73);
-        const side=4.4*s*cos(t),front=1.65*s*sin(t);
-        const twist=.71*u+.35*sin(phase);
-        return [bend*u**1.45+2.3*sin(u*5+phase)+side*cos(twist)-front*sin(twist),
-          height*u,-7*u*u+side*sin(twist)+front*cos(twist)];
+  for(const a of [-1.44,-1.08,-.74,.34,.88,1.71,2.32,3.12,3.87]){
+    const reach=99+rand()*18,h=19+rand()*19;
+    for(let j=0;j<15;j++){
+      const height=h*(.52+.59*rand()),bend=33*(rand()-.5),phase=tau*rand();
+      const thick=.54+rand()*.61;
+      const leaf=rings(10,4,(u,t)=>{
+        const s=(1-u*u)*thick+.013,side=s*cos(t),front=.18*s*sin(t);
+        const twist=.81*u+.55*sin(phase);
+        return [bend*u**1.45+1.66*sin(u*5+phase)+side*cos(twist)-front*sin(twist),
+          height*u,-9*u*u+side*sin(twist)+front*cos(twist)];
       },true);
-      fronds.add([jade,fern,mint,fern,jade][j+2],leaf,reach*sin(a),-4,reach*cos(a),1,1,1,0,a);
+      fronds.add(grass,leaf,reach*sin(a)+8*rand(),-5,reach*cos(a)+7*rand(),1,1,1,0,a+.46*sin(phase));
     }
   }
   fronds.finish(plants);
-
-  function mushroom(x,z,size){
-    const y=-207+size*11;
-    ground.add(ivory,unit,x,y-size*6,z,3*size,8*size,3*size);
-    ground.add(ivory,unit,x,y-.7*size,z,7.9*size,1.7*size,7.9*size);
-    ground.add(mats.red,unit,x,y+2.4*size,z,8.7*size,5.8*size,8.7*size);
-    for(let i=0;i<7;i++){
-      const a=i*2.4,b=i?6.72:0;
-      ground.add(mats.pearl,small,x+size*b*cos(a),y+size*(i?6:8.2),z+size*b*sin(a),
-        1.28*size,.85*size,1.28*size);
+  // Staggered rows of scales curve around the flanks. Leave
+  // the head smooth and let reflected light run along the operculum.
+  const scales=mats.shader(optics+`
+    uniform vec3 amber;
+    void main(){
+      vec3 p=localP,N=normalize(vN),V=normalize(-vP),R=reflect(-V,N);
+      float x=p.x,y=p.y;
+      float t=sat(.5+.07*y);
+      vec3 c=mix(vec3(.99,.875,.61),amber,smoothstep(.08,.56,t));
+      c=mix(c,amber*vec3(.61,.52,.34),.70*smoothstep(.56,.98,t));
+      float cheek=x-7.-.052*y*y;
+      float row=y*.83+.033*x;
+      vec2 cell=fract(vec2(x*.73+.5*mod(floor(row),2.),row));
+      float arc=cell.x-.73+.92*(cell.y-.5)*(cell.y-.5);
+      float shine=1.-smoothstep(.03,.19,abs(arc));
+      float scales=(1.-smoothstep(-2.,.4,cheek))*smoothstep(-14.,-8.,x);
+      float micro=grain(vec3(floor(x*.74),floor(row),.4));
+      c+=scales*sat(1.28-fwidth(row)*.83)*((.145*shine-.043)+.085*(micro-.48))*vec3(.68,.95,.82);
+      c*=1.-.21*(1.-smoothstep(.03,.44,abs(cheek)));
+      c+=(1.-smoothstep(.12,.72,abs(cheek-.59)))*vec3(.1,.1,.065);
+      c*=.84+.29*dot(N,key)+.1*max(0.,N.y);
+      c+=vec3(.75,.92,.98)*(.18*studio(R,.46)+.23*spot(R,key,24.));
+      c+=vec3(.16,.22,.15)*pow(1.-sat(dot(V,N)),2.);
+      gl_FragColor=vec4(c,1.);
+    }`,{amber:mats.u(srgb('#e88b18'))});
+  const russet=scales.clone();
+  russet.uniforms.amber.value=srgb('#da5917');
+  const iris=mats.toy('#bd8b46',.43),slit=mats.toy('#913f23',.2);
+  const silk=mats.shader(optics+`
+    void main(){
+      float u=profile.x,v=profile.y;
+      float edge=smoothstep(.64,1.,u);
+      float ray=pow(.5+.5*cos(52.*v+.56*sin(4.*u)),4.);
+      vec3 c=mix(vec3(.83,.39,.068),vec3(1.,.84,.52),.42*u+.55*edge+.16*ray);
+      float l=.78+.22*abs(dot(key,normalize(vN)));
+      gl_FragColor=vec4(c*l+ray*.11,.82-.36*edge+.18*ray);
+    }`,{},{side:T.DoubleSide,transparent:true,depthWrite:false,forceSinglePass:true});
+  const fin=(rows,cols,point)=>{
+    const p=[],uv=[],indices=[];
+    for(let j=0;j<=rows;j++)for(let i=0;i<=cols;i++){
+      const a=p.length/3,b=a+cols+1,u=j/rows,v=i/cols;
+      p.push(...point(u,v));uv.push(u,v);
+      if(i<cols&&j<rows)indices.push(a,b,a+1,b,b+1,a+1);
     }
-  }
-  mushroom(87,83,1.10);mushroom(69,103,.72);mushroom(-105,-49,.88);
-  ground.finish(parent);
-
+    const geo=new T.BufferGeometry();
+    geo.setAttribute('position',new T.Float32BufferAttribute(p,3));
+    geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
+    geo.setIndex(indices);geo.computeVertexNormals();
+    return geo;
+  };
   function fish(direction,scale){
     const root=new T.Group(),tail=new T.Group();
     root.scale.setScalar(scale);parent.add(root);
-    root.add(tail);tail.position.set(-12,0,0);
+    root.add(tail);tail.position.set(-11.7,.15,0);
     const body=batch(),fan=batch();
-    const orange=mats.toy(direction>0?'#ff811e':'#ff6e31',.69);
-    // The cream bands share the meridians of the amber body. Concentrating
-    // volume toward the cheeks leaves a narrower joint at the tail.
-    const stripes=[-PI/2,-.91,-.65,-.23,.046,PI/2];
-    for(let i=0;i<stripes.length-1;i++){
-      const angle=stripes[i],arc=stripes[i+1]-angle;
-      const skin=rings(Math.ceil(arc*13),40,(u,a)=>{
-        const t=angle+u*arc,r=cos(t)*(1+.18*sin(t));
-        return [14.7*sin(t)+.88*r*r*cos(2*a),12.25*r*cos(a),10.8*r*sin(a)];
-      });
-      body.add(i%2?ivory:orange,skin);
-    }
-    body.add(honey,unit,-3,11,0,6.1,3.2,1.35,0,0,-.17);
-    const lips=new T.TorusGeometry(1.7,.76,10,24);
-    body.add(coral,lips,14.7,-1.65,0,1,.81,1,0,PI/2);
-    body.add(mats.black,unit,14.56,-1.65,0,.38,.86,1.14);
+    const fishSkin=rings(42,32,(u,a)=>{
+      const t=(u-.5)*PI,s=sin(t),r=cos(t)*(1+.32*s-.48*Math.max(0,s)**3);
+      return [2.3+15.2*s,
+        (.55+.74*s)*r*r+.38-s*.41+6.35*r*cos(a),
+        4.62*r*sin(a)];
+    });
+    body.add(direction>0?scales:russet,fishSkin);
+    body.add(slit,unit,17.26,-.31,0,.23,.17,1.05);
+    body.add(silk,fin(7,12,(u,v)=>[
+      -6.5+11*v-u*(2+3*v),4.73+1.7*v+u*(.8+5.6*sin(v*2.45)),.53*u*sin(3*v)]));
     for(const side of [-1,1]){
-      body.add(mats.gold,unit,7.18,1.75,side*9.56,4.87,4.92,3.47,0,.36*side);
-      body.add(mats.black,unit,7.94,1.93,side*10.2,4.45,4.54,3.64,0,.36*side);
-      body.add(mats.pearl,unit,8.45,3.58,side*13.53,.96,.96,.68);
-      body.add(mats.pearl,small,6.44,2.23,side*13.64,.41,.41,.44);
-      body.add(blush,unit,6.2,-3.85,side*9.72,2.55,1.13,.51,.34*side,.29*side);
-      body.add(honey,unit,-3.9,-2.95,side*10.34,5.45,2.56,1.43,.17*side,.42*side,.48);
-      fan.add(orange,unit,-6.08,side*3.14,0,7.5,4,1.6,0,0,-side*.59);
-      fan.add(honey,unit,-6.75,side*3.23,0,5.81,2.3,1.82,0,0,-side*.59);
+      body.add(iris,unit,12.6,1.68,side*3.58,1.42,1.39,.63,0,.32*side);
+      body.add(mats.black,unit,12.75,1.68,side*3.94,1.03,1.03,.51,0,.32*side);
+      body.add(mats.pearl,unit,12.91,2.08,side*4.4,.19,.19,.13);
+      body.add(silk,fin(7,10,(u,v)=>[
+        6.8-u*(5+2.4*sin(v*PI)),.38-2.7*v-u*(1+2.6*v),
+        side*(4.24+u*(2.4+3*sin(.68+2.27*v)))]));
+      body.add(silk,fin(5,8,(u,v)=>[
+        .5-2*v-5.4*u,-4.95-u*(1.3+2.4*sin(v*PI)),side*(1.7+2.6*u)]));
     }
+    // Forked, translucent veil with continuous rays from the caudal joint.
+    // Keep its swept arc within the conservative sphere used by submerge().
+    fan.add(silk,fin(12,30,(u,v)=>{
+      const w=v*2-1,r=Math.abs(w);
+      return [1.5-u*(9.5+5.1*r),
+        (1.9+6.85*u**1.21)*w+.5*u*sin(w*4.4),
+        u*(.84*sin(w*3.68)+.9*sin(u*4.22)+.24*cos(v*52))];
+    }));
     body.finish(root);fan.finish(tail);
     root.name=direction>0?'Goldfish 1':'Goldfish 2';
     return {root,tail,direction,velocity:new T.Vector3(),radius:27*scale};
@@ -217,7 +301,7 @@ function buildHabitat(parent, mats) {
       target.set(reach*sin(azimuth),(d>0?17:54)+10*sin(phase*1.62+d*.38),reach*cos(azimuth));
       target.x+=42*s*retreat;target.y-=93*c*retreat;
       if(reset){
-        p.copy(target);v.set(0,0,0);f.yaw=-PI/2+d*.95;f.pitch=0;f.beat=d;
+        p.copy(target);v.set(0,0,0);f.yaw=-PI/2+d*1.29;f.pitch=0;f.beat=d;
       }
       const [u,w]=water.at(p.x,-p.y);
       desired.subVectors(target,p).multiplyScalar(3+2*retreat).clampLength(0,82+86*retreat);

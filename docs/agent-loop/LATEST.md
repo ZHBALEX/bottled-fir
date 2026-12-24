@@ -1,1 +1,1 @@
-[direct-manipulation · 交互与渲染改版，10 项测试通过](reports/20261224T213140Z-direct-manipulation.md)
+[初版存档与独立玻璃版 · 11 项测试通过](reports/20261224T215500Z-glass.md)

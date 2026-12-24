@@ -8,9 +8,9 @@ const bundle=[ '/*\n'+read('vendor/three.LICENSE.txt')+'\n*/\n'+read('vendor/thr
   new Script(code);
   return '<script>\n'+code.replace(/<\/script/gi,'<\\/script')+'\n</script>';
 });
-const poster=readFileSync(new URL('preview.jpg',import.meta.url)).toString('base64');
+const poster=readFileSync(new URL('glass/preview.jpg',import.meta.url)).toString('base64');
 const page=read('src/exhibit.html').replace('/* styles */',()=>read('src/exhibit.css'))
  .replace('id="poster"','id="poster" src="data:image/jpeg;base64,'+poster+'"')
  .replace('<!-- code -->',()=>bundle.join('\n'));
-writeFileSync(new URL('index.html',import.meta.url),page+'\n');
-console.log('Built standalone index.html, '+Math.round(Buffer.byteLength(page)/1024)+' KiB');
+writeFileSync(new URL('glass/index.html',import.meta.url),page+'\n');
+console.log('Built standalone glass/index.html, '+Math.round(Buffer.byteLength(page)/1024)+' KiB');

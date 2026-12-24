@@ -49,7 +49,14 @@ function unavailable(){
 function start(){
   art=webglView(canvas);
   const {view}=art, home={...view};
-  const palette=document.querySelector('.palette');
+  const palette=document.querySelector('.pigments');
+  const waters=['lagoon','glacier','sunlit','clear'];
+  const trees=['festive','fir','jelly'];
+  // Share a view without depending on hosted assets or a router.
+  const params=new URL(window.location.href).searchParams;
+  const tree=params.get('tree'),light=waters.indexOf(params.get('light'));
+  if(trees.includes(tree)){model.jelly=tree==='jelly';model.festive=tree==='festive'}
+  if(light>=0)model.glassStyle=light;
   let zoomTarget=1,drag=null,last=0,bank=0,slow=0,lastMeter=0,raf=0;
   const fingers=new Map();
   const pressed=(el,state)=>el.setAttribute('aria-pressed',state);
@@ -61,7 +68,7 @@ function start(){
   function meter(){
     const s=model.s,percent=Math.round(100*s.n/s.initial);
     by('condition').textContent=!model.bottle?'Unbottled':model.cork?'Sealed':s.n?'Uncorked':'Empty';
-    by('species').textContent=model.jelly?'Jelly fir':model.bottle?'Bottled fir':'Evergreen';
+    by('species').textContent=model.jelly?'Jelly fir':model.festive?'White pine in lights':'White pine';
     by('water').textContent=model.bottle?'Water '+(s.n&&percent===0?'<1':percent)+'%':'Tree only';
     by('motion').textContent=model.paused?'Paused':model.grip?'Held':model.stopper?'Stopper':s.flux>10 && !model.cork?'Pouring':model.dropAge>=0 || model.z< -1?'Dropping':
       Math.abs(model.omega)>.03?'Tilting':s.kinetic>27?'Swirling':s.kinetic>2 || model.kick>.05?'Settling':'At rest';
@@ -71,7 +78,14 @@ function start(){
     document.body.classList.toggle('paused',m.paused);
     for(const [i,b] of [...palette.children].entries())pressed(b,i===m.palette);
     by('colour').textContent=recipes[m.palette][0];
-    pressed(by('fir'),!m.jelly);pressed(by('jelly'),m.jelly);
+    const selected=m.jelly?'jelly':m.festive?'festive':'fir';
+    for(const name of trees)pressed(by(name),name===selected);
+    const water=waters[m.glassStyle];
+    for(const name of waters)pressed(by(name),name===water);
+    by('water-name').textContent=water[0].toUpperCase()+water.slice(1);
+    by('water-settings').hidden=!m.bottle;
+    by('pigments').hidden=!m.jelly;
+    by('subject').textContent=m.jelly?'Jelly':'Pine';
     pressed(by('glass'),m.bottle);pressed(by('spin'),m.auto);pressed(by('pause'),m.paused);pressed(by('cork'),!m.cork);
     by('live').textContent=m.paused?'Paused':'Studio live';
     by('pause').lastElementChild.textContent=m.paused?'Play':'Pause';
@@ -96,7 +110,10 @@ function start(){
     if(by(name)?.disabled)return;
     if(!['pause','glass'].includes(name))m.paused=false;
     if(['reset','refill','glass','drop','pause','cork','flip'].includes(name))cancelGesture();
-    if(name==='fir'||name==='jelly'){m.jelly=name==='jelly';m.kick=.19}
+    if(trees.includes(name)){
+      m.jelly=name==='jelly';m.festive=name==='festive';m.kick=.19;
+      if(!m.jelly)m.palette=0;
+    }else if(waters.includes(name))m.glassStyle=waters.indexOf(name);
     else if(name==='reset'){
       m.reset();Object.assign(view,home);zoomTarget=1;
     }else if(name==='cork'){
@@ -118,7 +135,7 @@ function start(){
     }
     sync();
   }
-  for(const name of ['fir','jelly','swirl','drop','flip','cork','spin','refill','glass','reset','pause'])
+  for(const name of [...trees,...waters,'swirl','drop','flip','cork','spin','refill','glass','reset','pause'])
     by(name).onclick=()=>action(name);
   by('soft').oninput=e=>{model.flex=e.target.valueAsNumber/100;sync()};
   by('soft').onchange=()=>action('tap');

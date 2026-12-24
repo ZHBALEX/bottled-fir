@@ -88,8 +88,8 @@ test('open, inverted vessel drains the last droplets',()=>{
 
 // Run the actual inline application, substituting only the platform surfaces.
 // Picking and projection use the same camera and 3D meshes as the browser.
-function openExhibit(){
-  const page=fs.readFileSync(path.join(__dirname,'index.html'),'utf8');
+function openExhibit(query=""){
+  const page=fs.readFileSync(path.join(__dirname,'glass/index.html'),'utf8');
   const scripts=[...page.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(v=>v[1]);
   assert.equal(scripts.length,2);
   assert(!/(src|href)="https?:/i.test(page));
@@ -107,7 +107,7 @@ function openExhibit(){
   const palette=new Elem();
   const doc=Object.assign(new EventTarget(),{
     body:new Elem(),fullscreenEnabled:true,querySelectorAll:()=>[],
-    getElementById:id=>ids[id],querySelector:q=>q==='.palette'?palette:new Elem(),
+    getElementById:id=>ids[id],querySelector:q=>q==='.pigments'?palette:new Elem(),
     createElement:()=>new Elem()
   });
   let scene,camera,frame,steps=0,now=1;
@@ -120,7 +120,7 @@ function openExhibit(){
     hasPointerCapture:id=>captures.has(id),
     releasePointerCapture:id=>captures.delete(id)
   });
-  const context=vm.createContext({AbortController,URL,window:new EventTarget(),document:doc,console,Math,
+  const context=vm.createContext({AbortController,URL,window:Object.assign(new EventTarget(),{location:{href:'file:///glass/index.html'+query}}),document:doc,console,Math,
     performance:{now:()=>now},setTimeout(){},clearTimeout(){},requestAnimationFrame:fn=>{frame=fn;return 1},
     cancelAnimationFrame(){},ResizeObserver:class{observe(){}},devicePixelRatio:1});
   vm.runInContext(scripts[0],context);
@@ -131,7 +131,7 @@ function openExhibit(){
   }
   context.THREE={...context.THREE,WebGLRenderer:Renderer};
   vm.runInContext(scripts[1],context);
-  assert.equal(steps,1);assert.equal(palette.children.length,4);
+  assert.equal(steps,2);assert.equal(palette.children.length,4);
   const group=scene.children[0].children[0];
   function project(x=0,y=0,z=0){
     const p=group.localToWorld(new context.THREE.Vector3(x,y,z)).project(camera);
@@ -163,9 +163,10 @@ test('packaged page, 3D geometry, material passes and controls',()=>{
   assert(geometries.size>30);
   assert.equal(group.children[0].visible,true);
   const p=camera.position.clone();
-  ids.jelly.click();assert.equal(tick(),2,'jelly uses the refraction pass');
-  ids.fir.click();assert.equal(tick(),1,'pine renders in a single pass');
+  ids.jelly.click();assert.equal(tick(),3,'jelly uses its own interior pass before the tank and glass');
+  ids.fir.click();assert.equal(tick(),2,'pine renders behind the refracting front wall');
   ids.spin.click();tick(31);assert(camera.position.distanceTo(p)>.5);
+  ids.jelly.click();
   for(const b of palette.children)b.click();
   assert.equal(ids.colour.textContent,'Honey');
   ids.glass.click();tick(21);
@@ -292,4 +293,36 @@ test('moving a fingertip across the water excites waves without moving the bottl
   assert.ok(group.position.distanceTo(origin)<1 && camera.position.distanceTo(eye)<.01);
   assert.ok(wake>rest+3,'a fingertip makes ripples above the idle wave range');
   t.diagnostic('Crest to trough: idle '+rest.toFixed(1)+', wake '+wake.toFixed(1));
+});
+
+test('glass lighting, dress, direct links and reset use the real scene',()=>{
+  const {scene,ids,tick}=openExhibit('?tree=fir&light=glacier');
+  const lights=scene.getObjectByName('Holiday lights');
+  const surface=scene.getObjectByName('Free surface');
+  const style=surface.material.uniforms.style;
+  const lenses=[];
+  scene.traverse(o=>{if(o.material?.uniforms?.sideFlag?.value===1)lenses.push(o)});
+  assert.ok(lenses.length>=2);
+  for(const o of lenses){
+    assert(o.layers.isEnabled(2));
+    assert(!o.layers.isEnabled(0));
+    assert(o.material.uniforms.tankImage.value.isTexture);
+    assert(o.material.uniforms.style===style);
+  }
+  assert.equal(lights.visible,false);
+  assert.equal(style.value,1);
+  assert.equal(ids.fir['aria-pressed'],true);
+  ids.festive.click();tick();
+  assert(lights.visible);
+  for (const [i,key] of ['lagoon','glacier','sunlit','clear'].entries()){
+    ids[key].click();tick();
+    assert.equal(style.value,i);
+    assert.equal(ids[key]['aria-pressed'],true);
+  }
+  ids.glass.click();assert.equal(tick(),1);
+  assert(ids['water-settings'].hidden);
+  ids.reset.click();assert.equal(tick(),2);
+  assert.equal(style.value,0);
+  assert(lights.visible);
+  assert.equal(ids['water-settings'].hidden,false);
 });

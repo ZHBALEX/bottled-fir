@@ -1,7 +1,7 @@
 // A vertical section in vessel coordinates, y down. Distances are drawing
 // units, time is simulated seconds, velocities are relative to the bottle.
 const CELL=8, NX=48, NY=66, N=NX*NY, OX=-192, OY=-272, DT=1/90;
-const FULL_LEVEL=104;
+const FULL_LEVEL=128;
 const MOUTH=-240, FLOOR=224, RIM=36, WIDTH=312;
 const bound=(v,a,b)=>Math.max(a,Math.min(b,v));
 const field=()=>new Float32Array(N);

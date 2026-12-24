@@ -1,4 +1,4 @@
-function studioScene(inside) {
+function studioScene(inside,tankImage=null) {
   const scene=new THREE.Scene();
   const camera=new THREE.PerspectiveCamera(29,1,20,3400);
   const stand=new THREE.Group(),root=new THREE.Group(),decor=new THREE.Group();
@@ -11,23 +11,48 @@ function studioScene(inside) {
   const mats=materialShop(shared,inside);
   const fir=buildFir(root,mats);
   const garden=buildHabitat(decor,mats);
-  const bottle=addBottle(root,stand,mats,shared);
+  const bottle=addBottle(root,stand,mats,shared,tankImage);
+  // Present the unwarped scene first. Only the outer glass and lip are
+  // rendered over it, so the pine and fish are each drawn just once.
+  const copy=new THREE.Mesh(new THREE.PlaneGeometry(2,2),mats.shader(`
+    varying vec2 tex;
+    uniform sampler2D tankImage;
+    void main(){gl_FragColor=texture2D(tankImage,tex);}`,
+    {tankImage:u(tankImage)},{depthTest:false,depthWrite:false,vertexShader:`
+      varying vec2 tex;
+      void main(){tex=uv;gl_Position=vec4(position.xy,0.,1.);}`}));
+  copy.frustumCulled=false;copy.layers.set(2);copy.renderOrder=-900;scene.add(copy);
   const shadow=mats.shader(optics+`
     uniform float weight;
+    uniform vec2 pixels;
     void main(){
       vec2 p=localP.xy/154.;
       float radius=length(p);
-      vec2 pen=p-vec2(.32,.05);
-      float hard=1.-smoothstep(.6,.98,radius);
+      vec2 pen=p-vec2(.64,-.12);
+      float hard=1.-smoothstep(.67,1.04,radius);
       float contact=exp(-2.22*dot(p,p));
       float diffuse=exp(-1.18*dot(pen,pen));
       float shine=smoothstep(.8,1.,radius)*(1.-smoothstep(1.,1.25,radius));
       vec3 c=mix(vec3(.121,.194,.172),vec3(.198,.666,.625),shine*.46);
-      gl_FragColor=vec4(c,weight*(.24*hard+.37*contact+.25*diffuse));
+      float rimRing=band(radius-.94,.052,.08);
+      float th=atan(p.y,p.x);
+      float l=length((p-vec2(.37,-.16))*vec2(.71,1.));
+      float wave=.072*sin(th*4.)-.037*cos(13.*th)+.052*sin(p.x*7.2+2.4*p.y);
+      float caustic=band(l-.96+wave,.07,.069)+.57*band(l-.84+.64*wave,.02,.017);
+      caustic*=smoothstep(.12,1.26,p.x)*(.8+.26*sin(9.*th+1.3*wave));
+      diffuse+=.52*exp(-.88*dot(p-vec2(1.3,-.19),p-vec2(1.3,-.19)));
+      c=mix(c,vec3(.13,.35,.29),.26*shine);
+      float a=.38*hard+.41*contact+.25*diffuse+.23*rimRing;
+      c=mix(c,vec3(1.,1.,.978),sat(caustic*1.07));
+      // A shallow viewing angle can carry the transmitted pool off
+      // the canvas. Soften its outer edge before it reaches the UI.
+      vec2 margin=1.-abs(2.*gl_FragCoord.xy/pixels-1.);
+      float fade=smoothstep(.0,.31,margin.x)*smoothstep(.0,.20,margin.y);
+      gl_FragColor=vec4(c,fade*weight*sat(a+.29*caustic));
     }`,{weight:u(1)},{transparent:true,depthWrite:false,side:THREE.DoubleSide,forceSinglePass:true});
   const floor=new THREE.Mesh(new THREE.PlaneGeometry(950,690),shadow);
   floor.rotation.x=-Math.PI/2;floor.renderOrder=-10;scene.add(floor);
-  const view={yaw:-.105,pitch:.242,zoom:1};
+  const view={yaw:-.22,pitch:.185,zoom:1};
   function update(m,dt,w,h){
     const full=m.bottle;
     const center=full?15:-46;
@@ -51,7 +76,7 @@ function studioScene(inside) {
     floor.position.set(root.position.x,(full?-241:-215)+20*blend**2,root.position.z);
     floor.scale.setScalar(full?1:.70);
     shadow.uniforms.weight.value=(full?.86:.60)*(.26+.74*Math.max(0,Math.cos(m.angle)))*bound(1+m.z/158,.12,1)*Math.min(1,view.pitch*12);
-    fir(m.s.bend,m.s.sway,m.time,m.kick,m.jelly,m.angle);
+    fir(m.s.bend,m.s.sway,m.time,m.kick,m.jelly,m.angle,m.festive);
     bottle.update(m,dt);
     garden(m.time,m.s.bend,m.s.sway,m,bottle.depth);
     scene.updateMatrixWorld(true);camera.updateMatrixWorld();
@@ -63,7 +88,8 @@ function webglView(canvas){
   if(!context)throw Error('WebGL 2 is unavailable.');
   const renderer=new THREE.WebGLRenderer({canvas,context,alpha:true,antialias:true});
   const buffer=new THREE.WebGLRenderTarget(1,1);
-  const art=studioScene(buffer.texture);
+  const tank=new THREE.WebGLRenderTarget(1,1,{samples:4});
+  const art=studioScene(buffer.texture,tank.texture);
   const {camera,scene,view}=art;
   const dims=new THREE.Vector2();
   let quality=1;
@@ -73,6 +99,8 @@ function webglView(canvas){
     renderer.setPixelRatio(bound(devicePixelRatio,1.15,2)*quality);
     renderer.setSize(w,h,false);renderer.getDrawingBufferSize(dims);
     buffer.setSize(Math.floor(dims.x*.78),Math.floor(dims.y*.78));
+    tank.samples=quality<.85?0:dims.x*dims.y>1600000?2:4;
+    tank.setSize(dims.x,dims.y);
   }
   new ResizeObserver(resize).observe(canvas);resize();
   function render(m,dt){
@@ -81,12 +109,15 @@ function webglView(canvas){
       camera.layers.set(1);renderer.setRenderTarget(buffer);
       renderer.setClearColor(0xfaf6e8,1);renderer.render(scene,camera);
     }
-    camera.layers.set(0);renderer.setRenderTarget(null);
+    camera.layers.set(0);renderer.setRenderTarget(m.bottle?tank:null);
     renderer.setClearColor(0x000000,0);renderer.render(scene,camera);
+    if(m.bottle){
+      renderer.setRenderTarget(null);camera.layers.set(2);renderer.render(scene,camera);
+    }
   }
   // Intersect the physical glass first. Only a down event needs the
   // high-resolution wave geometry; move events reuse the grabbed plane.
-  const ray=new THREE.Raycaster();
+  const ray=new THREE.Raycaster();ray.layers.enable(2);
   function aim(x,y){
     const r=canvas.getBoundingClientRect();
     ray.setFromCamera({x:(x-r.left)*2/r.width-1,y:1-(y-r.top)*2/r.height},camera);

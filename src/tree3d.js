@@ -95,9 +95,10 @@ function buildFir(parent, mats) {
       uniform vec3 force;
       uniform float time;
       varying vec3 pigment;
-      varying vec3 leafN,eye;
+      varying vec3 leafN,eye,barkP;
       void main(){
         vec3 p=position;
+        barkP=p;
         float h=pow(clamp((214.+p.y)/310.,0.,1.),1.65);
         float flex=uv.x;
         float w=flex*(.53*sin(1.5*time+uv.y)+force.z*4.3*sin(11.*time+uv.y));
@@ -110,113 +111,218 @@ function buildFir(parent, mats) {
         pigment=data;
         gl_Position=projectionMatrix*mv;
       }`;
-    // Pigment combines exposure baked from the branch canopy with new-growth
-    // colour and the very local pool of warm light around each rice bulb.
+    // Skyline white pine, sampled from its 3D branch planes.
+    // Rows encode base xyz, tip xyz, half-width, twist height and light.
+    const skylines=[
+    [0.11,4.65,0.02,3.9383,3.5869,0.7294,1.6742,0,0.9393],
+    [0.11,4.65,0.02,2.8445,3.6122,3.5533,1.9212,-0.3452,1.013],
+    [0.11,4.65,0.02,0.0161,3.5426,4.2305,1.811,-0.1958,0.9671],
+    [0.11,4.65,0.02,-2.3572,3.6608,2.2202,1.4215,0.2341,0.8536],
+    [0.11,4.65,0.02,-3.7143,3.6078,-0.4119,1.6549,0.3287,0.8563],
+    [0.11,4.65,0.02,-2.9445,3.43,-3.4411,1.985,-0.0476,1.1494],
+    [0.11,4.65,0.02,0.2636,3.4561,-3.2248,1.3968,-0.3557,1.0511],
+    [0.11,4.65,0.02,3.5896,3.5764,-2.5341,1.856,-0.1541,0.9349],
+    [0.133,5.928,0.02,2.4184,5.0889,2.6012,1.4825,0,1.1244],
+    [0.133,5.928,0.02,0.5951,5.2961,3.7127,1.6003,-0.3452,0.9188],
+    [0.133,5.928,0.02,-3.2795,4.9851,2.9618,1.9373,-0.1958,1.002],
+    [0.133,5.928,0.02,-4.349,4.9472,-0.1998,1.9296,0.2341,1.0731],
+    [0.133,5.928,0.02,-3.1171,5.2569,-2.5518,1.7822,0.3287,1.1445],
+    [0.133,5.928,0.02,-0.4782,5.2756,-4.0779,1.7816,-0.0476,1.157],
+    [0.133,5.928,0.02,2.3826,5.3284,-2.9077,1.5876,-0.3557,1.1087],
+    [0.133,5.928,0.02,3.9738,5.0586,-0.5383,1.6689,-0.1541,1.0525],
+    [0.156,7.206,0.02,0.6644,6.92,3.1715,1.3727,0,1.1963],
+    [0.156,7.206,0.02,-2.0568,6.9206,2.7768,1.52,-0.3452,1.0343],
+    [0.156,7.206,0.02,-3.1129,6.8761,1.0539,1.4742,-0.1958,1.1997],
+    [0.156,7.206,0.02,-2.8399,6.7592,-1.8183,1.5114,0.2341,1.0151],
+    [0.156,7.206,0.02,-0.4882,6.5534,-3.1601,1.3952,0.3287,1.2909],
+    [0.156,7.206,0.02,2.0056,6.8222,-2.9056,1.4883,-0.0476,1.0138],
+    [0.156,7.206,0.02,3.7509,6.6926,-0.5621,1.5659,-0.3557,1.2619],
+    [0.156,7.206,0.02,3.403,6.8555,2.7043,1.8115,-0.1541,1.2645],
+    [0.179,8.484,0.02,-0.8723,8.045,3.0353,1.3731,0,1.1931],
+    [0.179,8.484,0.02,-3.1563,8.0078,1.5266,1.5737,-0.3452,1.1683],
+    [0.179,8.484,0.02,-2.553,8.0519,-0.9345,1.2444,-0.1958,1.1532],
+    [0.179,8.484,0.02,-1.0972,7.9853,-3.3376,1.5446,0.2341,1.3038],
+    [0.179,8.484,0.02,1.5791,8.0134,-3.4726,1.618,0.3287,1.281],
+    [0.179,8.484,0.02,3.9806,8.2103,-0.896,1.6815,-0.0476,1.0384],
+    [0.179,8.484,0.02,3.3168,8.0332,1.737,1.538,-0.3557,1.0576],
+    [0.179,8.484,0.02,1.0611,8.2986,3.5169,1.5508,-0.1541,1.307],
+    [0.202,9.762,0.02,-3.0616,9.6472,1.9097,1.6216,0,1.2936],
+    [0.202,9.762,0.02,-3.0075,9.5555,-1.0753,1.4582,-0.3452,1.3439],
+    [0.202,9.762,0.02,-1.0713,9.511,-2.5255,1.2238,-0.1958,1.3201],
+    [0.202,9.762,0.02,0.8453,9.4932,-2.7967,1.2424,0.2341,1.1931],
+    [0.202,9.762,0.02,3.1678,9.5802,-1.5669,1.4464,0.3287,1.248],
+    [0.202,9.762,0.02,3.4235,9.4611,0.6606,1.4124,-0.0476,1.2109],
+    [0.202,9.762,0.02,1.6149,9.6121,2.719,1.31,-0.3557,1.3289],
+    [0.202,9.762,0.02,-0.5862,9.7574,4.1056,1.7892,-0.1541,1.4085],
+    [0.225,11.04,0.02,-3.2736,11.2337,-0.3116,1.5112,0,1.3216],
+    [0.225,11.04,0.02,-2.1696,11.1302,-2.5542,1.5118,-0.3452,1.3105],
+    [0.225,11.04,0.02,0.446,10.9961,-2.6477,1.151,-0.1958,1.2447],
+    [0.225,11.04,0.02,3.217,11.2941,-2.3016,1.6284,0.2341,1.1962],
+    [0.225,11.04,0.02,3.5587,11.0127,0.7882,1.4711,0.3287,1.3675],
+    [0.225,11.04,0.02,2.3631,11.2285,2.9449,1.5579,-0.0476,1.3011],
+    [0.225,11.04,0.02,-0.0407,11.2982,3.7579,1.6114,-0.3557,1.402],
+    [0.225,11.04,0.02,-1.8618,10.9793,1.4774,1.0945,-0.1541,1.1784],
+    [0.248,12.318,0.02,-2.2087,12.6201,-2.4281,1.4913,0,1.5505],
+    [0.248,12.318,0.02,-0.0664,12.8501,-2.5115,1.0969,-0.3452,1.2373],
+    [0.248,12.318,0.02,2.6929,12.8027,-2.2679,1.4398,-0.1958,1.417],
+    [0.248,12.318,0.02,3.3269,12.8489,0.032,1.3239,0.2341,1.5039],
+    [0.248,12.318,0.02,2.8976,12.8153,2.3058,1.5047,0.3287,1.3592],
+    [0.248,12.318,0.02,0.201,12.8364,3.3664,1.4391,-0.0476,1.5431],
+    [0.248,12.318,0.02,-1.6681,12.8816,2.1644,1.2366,-0.3557,1.4398],
+    [0.248,12.318,0.02,-2.6054,12.8172,0.3826,1.2368,-0.1541,1.5004],
+    [0.271,13.596,0.02,-0.0963,14.4207,-2.9002,1.2656,0,1.5943],
+    [0.271,13.596,0.02,2.7016,14.2621,-1.9114,1.335,-0.3452,1.479],
+    [0.271,13.596,0.02,2.7629,14.4014,0.6809,1.1086,-0.1958,1.5823],
+    [0.271,13.596,0.02,1.0538,14.2833,2.6286,1.1711,0.2341,1.3422],
+    [0.271,13.596,0.02,-1.8071,14.1601,1.4845,1.0932,0.3287,1.4598],
+    [0.271,13.596,0.02,-1.9729,14.2742,-0.8462,1.0343,-0.0476,1.3543],
+    [0.294,14.874,0.02,1.2174,15.5889,-1.4708,0.754,0,1.6362],
+    [0.294,14.874,0.02,2.639,15.9178,-0.3987,1.0243,-0.3452,1.4487],
+    [0.294,14.874,0.02,1.7295,15.6654,1.8177,0.9892,-0.1958,1.5121],
+    [0.294,14.874,0.02,-0.6523,15.5385,1.6019,0.7926,0.2341,1.6353],
+    [0.294,14.874,0.02,-1.9471,15.4984,-0.0025,0.9637,0.3287,1.451],
+    [0.294,14.874,0.02,-1.0763,15.5688,-2.0676,1.0738,-0.0476,1.582],
+    [0.317,16.152,0.02,1.5706,17.2629,-0.5439,0.5911,0,1.4569],
+    [0.317,16.152,0.02,1.5065,17.1455,0.8783,0.6307,-0.3452,1.7028],
+    [0.317,16.152,0.02,0.3175,17.398,1.3766,0.5833,-0.1958,1.632],
+    [0.317,16.152,0.02,-1.2564,17.2891,1.0376,0.8057,0.2341,1.545],
+    [0.317,16.152,0.02,-1.108,17.4398,-0.7016,0.6869,0.3287,1.488],
+    [0.317,16.152,0.02,0.149,17.4775,-1.9047,0.8308,-0.0476,1.5109],
+    [0.36,15.79,0,1.2,18.21,0,0.74,0,1.4],
+    [0.36,15.79,0,-0.2594,18.21,0.5674,0.74,0,1.4],
+    [0.36,15.79,0,0.4335,18.21,-0.8368,0.74,0,1.4],
+    [0.36,15.79,0,0.871,18.21,0.6667,0.74,0,1.4],
+    [0.36,15.79,0,-0.4671,18.21,-0.1464,0.74,0,1.4]
+    ];
+    const holiday=mats.u(0);
     const branchFS=`
-      varying vec3 pigment,leafN,eye;
+      varying vec3 pigment,leafN,eye,barkP;
       uniform vec3 base,deep,tint;
+      uniform float holiday;
+      float hash(vec3 p){
+        p=fract(.0973*p);
+        p+=dot(p,p.yzx+19.91);
+        return fract((p.x+p.z)*p.y);
+      }
+      float fb(vec3 p){
+        vec3 f=fract(p),i=floor(p);
+        f=f*f*(3.-2.*f);
+        vec3 x=vec3(1,0,0),y=x.zxy,z=x.yzx;
+        return mix(mix(mix(hash(i),hash(i+x),f.x),mix(hash(i+y),hash(i+x+y),f.x),f.y),
+                   mix(mix(hash(i+z),hash(i+z+x),f.x),mix(hash(i+y+z),hash(i+x+y+z),f.x),f.y),f.z);
+      }
       void main(){
         vec3 n=normalize(leafN),v=normalize(eye);
-        vec3 key=vec3(-.50,.72,.48);
-        vec3 rim=vec3(.76,.55,-.34);
-        float top=max(.0,dot(n,key));
-        float back=max(.0,dot(n,rim));
-        float spec=pow(max(.0,dot(n,normalize(key+v))),12.);
-        float light=abs(pigment.x);
-        float tip=pigment.y;
-        vec3 dark=deep*.54+vec3(.011,.028,.006);
-        vec3 green=base*vec3(.96,.99,.74)+vec3(.035,.018,.009);
-        vec3 fresh=tint*vec3(.87,.98,.68)+vec3(.08,.0,.01);
-        vec3 c=mix(dark,green,clamp(.10+light*.95,0.,1.));
-        c=mix(c,fresh,tip*light*.70);
-        c*=.66+.47*top+.33*back+.12*n.y;
-        c+=light*(.09*spec+.12*back)*vec3(.91,.99,1.);
-        if(pigment.x<.0)c=mix(vec3(.090,.054,.035),vec3(.48,.26,.112),light)*(.72+.46*top);
-        c+=vec3(.83,.42,.066)*pigment.z;
+        vec3 light=normalize(vec3(-.6,.82,.41));
+        float sun=max(0.,dot(n,light));
+        float edge=max(0.,dot(n,vec3(.79,.53,-.30)));
+        float shine=pow(max(0.,dot(n,normalize(light+v))),17.);
+        float occlusion=abs(pigment.x);
+        vec3 c;
+        if(pigment.x<0.){
+          vec3 p=barkP*vec3(.93,.135,.93);
+          float crevices=fb(p+fb(p*.34)*1.9);
+          float lichen=fb(barkP*.39);
+          float surface=.42*crevices+.27*fb(p*2.8)+.31*lichen;
+          vec3 wood=mix(vec3(.119,.082,.054),vec3(.615,.455,.295),smoothstep(.15,.81,surface));
+          wood=mix(wood,vec3(.54,.535,.41),.66*smoothstep(.56,.87,lichen));
+          c=wood*(.52+.37*occlusion+.41*sun+.2*edge)*(.8+.32*fb(p*5.));
+        }else{
+          float tip=pigment.y;
+          vec3 dark=deep*vec3(.50,.68,.68)+vec3(.039,.035,.029);
+          vec3 adult=base*vec3(.63,.80,.56)+vec3(.085,.063,.06);
+          vec3 bud=tint*vec3(.78,.83,.47)+vec3(.126,.08,.041);
+          vec3 diffuse=mix(dark,adult,smoothstep(.06,1.,occlusion));
+          c=mix(diffuse,bud,clamp(tip*(.25+.71*occlusion),0.,.95));
+          c*=.64+.57*sun+.24*edge+.14*n.y;
+          c+=vec3(.084,.058,.001)*occlusion*occlusion;
+          c+=occlusion*(.112*shine+.082*edge)*vec3(1.,.978,.81);
+          c+=vec3(.83,.42,.066)*pigment.z*holiday;
+        }
         gl_FragColor=vec4(c,1.);
       }`;
-    const foliage=mats.shader(branchFS,{force:motion},{vertexShader:branchVS,side:T.DoubleSide});
-    // The trunk follows the same cantilever as the attached boughs.
-    const trunk=new T.LatheGeometry([[0,-214],[11,-214],[9,-193],[7,-147],
-      [6,-100],[5,-53],[4,-9],[3,35],[2,64],[1,84],[0,84]].map(([r,h])=>new T.Vector2(r,h)),27);
-    const bark=new T.BufferAttribute(new Float32Array(trunk.attributes.position.count*3),3);
-    for(let i=0;i<bark.count;i++){
-      const a=trunk.attributes.uv.getX(i);
-      bark.setXYZ(i,-.54-.16*sin(a*tau*11),0,0);
+    const foliage=mats.shader(branchFS,{force:motion,holiday},{vertexShader:branchVS,side:T.DoubleSide});
+    const trunkPath=[];
+    // Young, fine-barked leader with a spreading root collar and branch knots.
+    // The line of the trunk is fitted to the attachment points of the asset.
+    const ground=-211,scaleY=15.04,scaleR=18.3;
+    const trunkAt=t=>V(-.032*t*scaleR+2.9*sin(.48*t),ground+t*scaleY,.84*sin(1.12*t));
+    for(let i=0;i<=52;i++){
+      const height=18.23*i/52,r=(5.3-.252*height)+6.3*Math.exp(-height*2.42)+.32*sin(5.1*height);
+      const p=trunkAt(height);trunkPath.push([r,p.y]);
     }
-    trunk.attributes.uv.array.fill(0);
-    trunk.setAttribute('data',bark);
-    mesh(tree,trunk,foliage,'Tapered spruce trunk');
-
-    // Subordinate shoots fork alternately left and right. The oldest boughs
-    // bow lower under their weight, with a short upward curve at the tips.
-    function shoot(a,b,c,stem,phase,elasticity,age,lamp=false){
+    const trunk=new T.LatheGeometry(trunkPath.map(([r,h])=>new T.Vector2(r,h)),27);
+    const bark=new T.BufferAttribute(new Float32Array(trunk.attributes.position.count*3),3);
+    const tr=trunk.attributes.position;
+    for(let i=0;i<bark.count;i++){
+      const t=(tr.getY(i)-ground)/scaleY,a=trunk.attributes.uv.getX(i)*tau;
+      const p=trunkAt(t),scale=1+.045*sin(a*11+.64*t)+.052*cos(6*a-t*.25)+.32*Math.exp(-t*1.6)*sin(a*5);
+      tr.setXYZ(i,tr.getX(i)*scale+p.x,p.y,tr.getZ(i)*scale+p.z);
+      bark.setXYZ(i,-(.4+.14*sin(a*6)+.37*sin(t*2.4)**2),0,0);
+    }
+    trunk.computeVertexNormals();
+    trunk.attributes.uv.array.fill(0);trunk.setAttribute('data',bark);
+    mesh(tree,trunk,foliage,'White pine trunk');
+    const twig=(a,b,c,stem,phase,elasticity,age,density=0)=>{
       const curve=new T.QuadraticBezierCurve3(a,b,c);
       const length=a.distanceTo(b)+b.distanceTo(c);
-      const sprig={curve,length,stem,phase,elasticity,age};
-      sprouts.push(sprig);
-      if(lamp){
-        const t=.90+random()*.10;
-        const point=curve.getPoint(t);
-        point.y+=3.6;
-        const radius=hypot(point.x,point.z);
-        point.x*=1+4/radius;point.z*=1+4/radius;
-        lamps.push({point,phase,flex:elasticity(t),size:16+10*random()});
+      sprouts.push({curve,length,stem,phase,elasticity,age,density});
+      return curve;
+    };
+    const lateral=(p,d,s,h)=>V(p.x+d.x*s,p.y+h,p.z+d.z*s);
+    // The measured bases and tips preserve every whorl and the leaning leader.
+    // A miniature viewed at arm's length needs real secondary shoots between them.
+    for(let i=0;i<skylines.length;i++){
+      const [x,y,z,X,Y,Z,width,roll,illum]=skylines[i];
+      const high=i>=74,level=y/18;
+      const h=high?y:y+.67*sin(2.04*i)+.25*cos(8.3*i);
+      const a=trunkAt(h);
+      const f=high?.57:(1.245-.80*level**1.65)*(.863+.191*cos(3.7*i)+.11*sin(1.77*i));
+      const c=a.clone().add(V(f*(X-x)*scaleR,(Y-y)*scaleY+(high?3.5:8.5*sin(i*2.53)),f*(Z-z)*scaleR));
+      const forward=V(X-x,0,Z-z).normalize(),side=V(-forward.z,0,forward.x);
+      const len=a.distanceTo(c),phase=i*2.4+random();
+      const elbow=lateral(a.clone().lerp(c,.57),side,(random()-.5)*len*.125,-(high?1:5.5+random()*4));
+      const flex=t=>t*t*(high?.35:.88);
+      const age=(.75+.36*random())*illum**.41;
+      const limb=twig(a,elbow,c,high?.84:1.25+1.36*(1-level),phase,flex,age,.45);
+      const count=high?7:Math.round(4+len*.14);
+      for(let j=0;j<count;j++){
+        const u=.14+.84*(j+.56*random())/count,sign=j%2?1:-1;
+        const s=limb.getPoint(u);
+        const spread=f*width*scaleR*(.49+.58*random())*(1-u**1.72);
+        const extension=(.15+.23*random())*len*(1.2-u)+2.6;
+        const lift=sign*roll*scaleY*.91+(random()-.52)*12+1+4*level;
+        const e=lateral(lateral(s,side,sign*spread,lift),forward,extension,0);
+        const mid=lateral(s.clone().lerp(e,.56),side,spread*.13*sign,-(2.9+random()*3));
+        const response=t=>flex(u)+(.36-.23*u)*t;
+        const bough=twig(s,mid,e,.71,phase+sign*.31,response,age,.96);
+        // Small fans, alternately set on the twig. Uneven growth leaves
+        // a transparent interior and sweeps long needles towards the sun.
+        const fans=high?1:2+Math.floor(spread/12+random());
+        for(let k=0;k<fans;k++){
+          const at=.24+.74*(k+random()*.77)/fans;
+          const p=bough.getPoint(at),dir=k%2?1:-1;
+          const dest=lateral(lateral(p,side,dir*(3.5+random()*6),1.1+random()*6.2),
+              forward,2.6+random()*5.8,0);
+          const pivot=p.clone().lerp(dest,.5);pivot.y-=1.6;
+          twig(p,pivot,dest,.37,phase+sign*.31+dir*.27,t=>response(at)+t*.115,
+            age*(.78+.32*random()),1.51);
+        }
+        if(!high&&u>.4&&random()<.142)lamps.push({point:e.clone(),phase,flex:response(1),size:16+9*random()});
       }
-      return sprig;
-    }
-    const rows=[
-      // trunk height, radial reach, primary shoots, hanging ornaments
-      [ 66, 14, 5,0], [ 51, 24, 6,1], [ 32, 35, 7,2],
-      [ 13, 43, 8,2], [ -9, 54, 8,3], [-34, 62, 9,3],
-      [-58, 69, 9,4], [-81, 76,10,4],[-105, 85,11,4],
-      [-128,91,11,5],[-150,98,12,5]
-    ];
-    shoot(V(0,48,0),V(.7,70,0),V(0,84,0),.86,2,t=>.15*t,.51);
-    for(let row=0;row<rows.length;row++){
-      const [y,radius,count,hang]=rows[row];
-      const mature=row/(rows.length-1);
-      const offset=row*2.394+.06*cos(3*row)+[0,.23,0,-.18,0,0,.09,-.09,.30,-.22,.34][row];
-      for(let i=0;i<count;i++){
-        const angle=offset+tau*(i+.17*(random()-.5))/count;
-        const len=radius*(.9+.16*random());
-        const pitch=(random()-.50)*11;
-        const phase=4*random()+.9*row,age=.72+.35*random();
-        const down=3+mature*18;
-        const start=V(0,y+pitch,0);
-        const middle=polar(angle+.13*(random()-.5),len*.63,y+pitch-down*1.19-8);
-        const end=polar(angle,len,y+pitch-down+5*random());
-        const primary=shoot(start,middle,end,1.16+1.07*mature,phase,t=>t*t,age,random()<.49);
-        const n=4+Math.round(len*.153);
-        for(let j=0;j<n;j++){
-          const at=.15+.77*(j+random()*.54)/n;
-          const side=j%2 ? 1 : -1;
-          const origin=primary.curve.getPoint(at);
-          const size=(.63+.39*random())*(8+len*.27)*(1-.51*at*at);
-          const upwards= j%4===2 ? 1 : 0;
-          const heading=angle+side*(.58+random()*.67-.37*at);
-          const rise=size*(.15+random()*.28+upwards*.28);
-          const tip=polar(heading,size,rise).add(origin);
-          const mid=polar(heading+side*.17,size*.57,rise*.18-2).add(origin);
-          const flex=t=>at*at+t*(.33-.25*at);
-          shoot(origin,mid,tip,.69,phase+.53*side,flex,age*(.84+.31*random()),at>.49&&random()<.22);
-          if(j%3===0 && size>12){
-            const base=origin.clone().lerp(tip,.36);
-            const sideTip=polar(heading+side*.80,size*.46,rise*.64+2).add(base);
-            shoot(base,base.clone().lerp(sideTip,.46),sideTip,.44,phase+side,
-              t=>flex(.37)+.27*t,age);
-          }
-        }
-        if(Math.floor((i+1)*hang/count)>Math.floor(i*hang/count)){
-          const r=4.35+mature*2.3+random()*2.43;
-          const anchor=end.clone().add(polar(angle,2.7,0));
-          const color=[0,1,0,2,1,2,0][ornaments.length%7];
-          ornaments.push({point:anchor,phase,flex:1,r,color,
-            length:r+6+random()*7,w:0,speed:0});
-        }
+      if(!high&&i%2===1&&i<71){
+        const r=4.21+random()*1.85;
+        ornaments.push({point:c.clone(),phase,flex:flex(1),r,color:[0,1,0,1,2][(i>>1)%5],
+          length:9+r+random()*4,w:0,speed:0});
       }
     }
-
+    // Lower roots and the short scars of shed twigs break the straight bole.
+    for(let i=0;i<17;i++){
+      const a=i*2.4,p=trunkAt(i<7?.63:1.54+(i-7)*.56);
+      const e=polar(a,i<7?23+random()*8:9+random()*7,i<7?ground-2:p.y+random()*9-4);
+      const b=p.clone().lerp(e,.45);b.y-=i<7?6:0;
+      twig(p,b,e,i<7?4.84:1.48,a,()=>0,1);
+    }
     // A small height field bakes canopy shadow onto each spray. Compute once
     // at load instead of rendering a shadow map for thousands of moving tips.
     const H=112, canopy=new Float32Array(H*H).fill(-240);
@@ -239,10 +345,10 @@ function buildFir(parent, mats) {
       pos.push(p.x,p.y,p.z);norm.push(n.x,n.y,n.z);
       uv.push(flex,phase);tone.push(exposure,pigment,glow);
     }
-    for(const {curve,length,stem,phase,elasticity,age} of sprouts){
+    for(const {curve,length,stem,phase,elasticity,age,density} of sprouts){
       const axisCount=stem>1?7:3,segments=stem>1?7:2;
       const split=pos.length/3;
-      const young=9.2+4.8*random();
+      const young=5.8+4.3*random();
       const proximity=lamps.filter(q=>curve.v2.distanceToSquared(q.point)<(length+15)**2);
       for(let i=0;i<=segments;i++){
         const t=i/segments;
@@ -259,7 +365,7 @@ function buildFir(parent, mats) {
           indices.push(ix,iy,ix-axisCount,iy,iy-axisCount,ix-axisCount);
         }
       }
-      const samples=Math.ceil(length*(stem>1?1.22:2.01));
+      const samples=Math.ceil(length*density*1.31);
       const newGrowth=random();
       const lightAt=p=>{
         let v=0;
@@ -270,7 +376,7 @@ function buildFir(parent, mats) {
         return min(1,v);
       };
       for(let k=0;k<samples;k++){
-        const t=(k+random())/samples;
+        const t=(stem>1?.52:.05)+(stem>1?.48:.95)*(k+random())/samples;
         curve.getPoint(t,center);
         dir.subVectors(curve.v1,curve.v0).lerp(outward.subVectors(curve.v2,curve.v1),t).normalize();
         side.crossVectors(dir,abs(dir.y)>.98?V(1):axis).normalize();
@@ -278,18 +384,18 @@ function buildFir(parent, mats) {
         const theta=2.39996*k+phase+.51*random();
         radial.copy(side).multiplyScalar(cos(theta)).addScaledVector(normal,sin(theta));
         center.addScaledVector(radial,stem*(1-.82*t));
-        const aim=.42+.41*random()+.49*t*t;
+        const aim=.54+.58*random()+.64*t*t;
         outward.copy(radial).addScaledVector(dir,aim).addScaledVector(axis,.24+.36*random()).normalize();
         across.crossVectors(outward,dir).normalize();
         const reach=young*(.68+.45*random())*(1-.32*t**6);
-        const w=(.65+.38*random())*(1-.20*t);
+        const w=(.35+.25*random())*(1-.18*t);
         // Bend leaf normals toward the sky so the thin blades transmit light.
         normal.copy(radial).addScaledVector(axis,.65).addScaledVector(dir,.23).normalize();
         const height=canopy[grid(center.x)+H*grid(center.z)];
         const gap=max(0,height-center.y);
         const sun=1/(1+gap*.038);
         const exposure=min(1,age*(.08+.62*sun+.26*t+.11*random()));
-        const pigment=.08+.27*newGrowth+.17*random();
+        const pigment=.03+.18*newGrowth+.12*random();
         const warm=lightAt(center),flex=elasticity(t);
         const start=pos.length/3;
         side.copy(center).addScaledVector(across,w);
@@ -297,7 +403,7 @@ function buildFir(parent, mats) {
         side.addScaledVector(across,-w*2);
         vertex(side,normal,flex,phase,exposure*.73,pigment*.37,warm);
         side.copy(center).addScaledVector(outward,reach);
-        vertex(side,normal,flex+.067,phase,min(1,exposure+.16),pigment+.3,lightAt(side));
+        vertex(side,normal,flex+.067,phase,min(1,exposure+.19),pigment+.26,lightAt(side));
         indices.push(start,start+1,start+2);
       }
     }
@@ -306,24 +412,28 @@ function buildFir(parent, mats) {
       crown.setAttribute(attr,new T.Float32BufferAttribute(data,stride));
     }
     crown.setIndex(indices);
-    mesh(tree,crown,foliage,'Spruce shoots').frustumCulled=false;
-    const bulbs=points(tree,lamps.map(q=>spark(q.point,q.size)),mats.lights,'Warm rice lights');
-    const twinkles=points(tree,lamps.filter((q,i)=>i%8===1).map(q=>spark(q.point,18)),mats.glints,'Glints');
-    const finial=group(tree,'Star');
+    mesh(tree,crown,foliage,'White pine sprays').frustumCulled=false;
+    const dress=group(tree,'Holiday lights');
+    const bulbs=points(dress,lamps.map(q=>spark(q.point,q.size)),mats.lights,'Warm rice lights');
+    const twinkles=points(dress,lamps.filter((q,i)=>i%8===1).map(q=>spark(q.point,18)),mats.glints,'Glints');
+    const finial=group(dress,'Star');
     mesh(finial,new T.CylinderGeometry(2,2.5,13,13),mats.gold,'Gilt pin').position.y=-16;
     mesh(finial,starGeometry(),mats.gold,'Gilt star');
     points(finial,[spark(V(-12,8,6),18),spark(V(8,-10,7),11)],mats.glints,'Star shine');
+    finial.scale.setScalar(.796);
     const sphere=new T.SphereGeometry(1,20,14);
     const sets=[mats.gold,mats.red,mats.pearl].map((mat,i)=>
-      instances(tree,sphere,mat,ornaments.filter(o=>o.color===i).length,'Glass baubles'));
-    const wires=instances(tree,new T.CylinderGeometry(.33,.33,1,5),mats.gold,ornaments.length,'Fine gold wire');
-    const caps=instances(tree,new T.CylinderGeometry(.22,.27,.29,13),mats.gold,ornaments.length,'Gold caps');
+      instances(dress,sphere,mat,ornaments.filter(o=>o.color===i).length,'Glass baubles'));
+    const wires=instances(dress,new T.CylinderGeometry(.33,.33,1,5),mats.gold,ornaments.length,'Fine gold wire');
+    const caps=instances(dress,new T.CylinderGeometry(.22,.27,.29,13),mats.gold,ornaments.length,'Gold caps');
     for(const m of [wires,caps,...sets])m.instanceMatrix.setUsage(T.DynamicDrawUsage);
 
-    const v=V(),shaft=V(),head={point:V(0,99,0),phase:2,flex:.15};
+    const v=V(),shaft=V(),head={point:V(-9.1,82.7,0),phase:2,flex:.15};
     let prevTime=-1,previousBend=0;
-    function update(bend,sway,time,kick,angle){
+    function update(bend,sway,time,kick,angle,festive){
+      dress.visible=!!festive;holiday.value=festive?1:0;
       motion.value.set(bend,sway,kick);
+      if(!festive){prevTime=-1;return}
       function deformed({point:p,phase,flex}){
         const w=flex*(.53*sin(1.5*time+phase)+kick*4.3*sin(11*time+phase));
         v.copy(p);
@@ -337,8 +447,8 @@ function buildFir(parent, mats) {
       const lightPos=bulbs.geometry.attributes.position,shinePos=twinkles.geometry.attributes.position;
       let z=0;
       for(let i=0;i<lamps.length;i++){
-        deformed(lamps[i]);lightPos.setXYZ(i,v.x,v.y,v.z);
-        if(i%8===1)shinePos.setXYZ(z++,v.x,v.y,v.z);
+        deformed(lamps[i]);lightPos.setXYZ(i,v.x*1.066,v.y+2,v.z*1.066);
+        if(i%8===1)shinePos.setXYZ(z++,v.x*1.066,v.y+2,v.z*1.066);
       }
       lightPos.needsUpdate=shinePos.needsUpdate=true;
       const jump=prevTime<0||time<prevTime||time-prevTime>.25;
@@ -350,10 +460,12 @@ function buildFir(parent, mats) {
         const o=ornaments[i],{r,phase,length,color}=o;
         deformed(o);
         const k=1650/length;
-        const equilibrium=.66*sin(angle)-.0021*drift+.042*sway+.18*kick*sin(9*time+phase);
+        // Rotate the resting direction with gravity in bottle space.
+        const equilibrium=angle-.0021*drift+.042*sway+.18*kick*sin(9*time+phase);
         if(jump){o.w=equilibrium;o.speed=0}
-        o.speed+=dt*((equilibrium-o.w)*k-4.8*o.speed);
-        o.w=max(-1.1,min(1.1,o.w+o.speed*dt));
+        const offset=Math.atan2(sin(equilibrium-o.w),cos(equilibrium-o.w));
+        o.speed+=dt*(offset*k-6.8*o.speed);
+        o.w+=o.speed*dt;
         shaft.set(sin(o.w),-cos(o.w),.17*kick*cos(8*time+phase)).normalize();
         pose.quaternion.setFromUnitVectors(axis,shaft);
         pose.position.copy(v).addScaledVector(shaft,(length-r)*.5);
@@ -368,17 +480,18 @@ function buildFir(parent, mats) {
     return update;
   }
 
-  const living=group(parent,'Norway spruce'),animate=buildEvergreen(living);
+  const living=group(parent,'Skyline white pine'),animate=buildEvergreen(living);
   let glass,animateGlass;
-  return function update(bend=0,sway=0,time=0,kick=0,jelly=false,angle=0){
+  return function update(bend=0,sway=0,time=0,kick=0,jelly=false,angle=0,festive=false){
     if(jelly&&!glass){
       glass=group(parent,'Glass fir');
+      glass.scale.set(.927,.942,.927);glass.position.y=-12.1;
       animateGlass=buildGlass(glass);
     }
     if(glass)glass.visible=jelly;
     living.visible=!jelly;
     if(jelly)animateGlass(bend,sway,time,kick);
-    else animate(bend,sway,time,kick,angle);
+    else animate(bend,sway,time,kick,angle,festive);
   };
 
   // Optional blown-glass model. Delay building it until selected.

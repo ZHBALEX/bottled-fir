@@ -1,22 +1,31 @@
 # Christmas Jelly · 瓶中圣诞树
 
-**[在线体验 Christmas Jelly](https://zhbalex.github.io/bottled-fir/)**
+[初版果冻树](https://zhbalex.github.io/bottled-fir/original/) · [玻璃瓶里的果冻树](https://zhbalex.github.io/bottled-fir/glass/?tree=jelly) · [带灯白松](https://zhbalex.github.io/bottled-fir/glass/) · [清水白松](https://zhbalex.github.io/bottled-fir/glass/?tree=fir&light=clear)
 
-抓住玻璃瓶，提起来松手，或者往旁边轻甩一下。用手指划过水面，观察波纹碰到瓶壁后返回。
+## 同一株白松，四种光线和水色
 
-[![瓶中圣诞树的三维渲染图](preview.jpg)](https://zhbalex.github.io/bottled-fir/)
+点预览图进入对应的交互场景。可以用手指或鼠标划水，抓起瓶子轻甩，也可以拔出软木塞、倾斜瓶身倒水。
 
-## 离线运行
+| 浅蓝 | 清水 | 冰川 | 暖阳 |
+|:---:|:---:|:---:|:---:|
+| [![浅蓝](glass/preview.jpg)](https://zhbalex.github.io/bottled-fir/glass/) | [![清水](glass/clear.jpg)](https://zhbalex.github.io/bottled-fir/glass/?light=clear) | [![冰川](glass/glacier.jpg)](https://zhbalex.github.io/bottled-fir/glass/?light=glacier) | [![暖阳](glass/sunlit.jpg)](https://zhbalex.github.io/bottled-fir/glass/?light=sunlit) |
 
-直接双击 [index.html](index.html) 即可。它包含 Three.js、模型、着色器和界面，支持断网运行。浏览器需要支持 WebGL 2，无法使用时会显示静态预览。
+[果冻树](glass/jelly.jpg) · [白松](glass/white-pine.jpg) · [轻甩瓶身](glass/toss.jpg) · [倾倒](glass/pour.jpg)
 
-[瓶中树](preview.jpg) · [甩动时的浪花](docs/toss.jpg) · [单独看树](docs/tree.jpg) · [果冻树旋流](docs/swirl.jpg)
+## 版本和离线运行
+
+每一版都能直接双击对应的 HTML 文件，在支持 WebGL 2 的浏览器离线运行。没有 WebGL 2 时会显示静态预览。
+
+- [original/index.html](original/index.html) 是 [首次发布](https://github.com/ZHBALEX/bottled-fir/tree/a7b733b) 的原文件，保留最初的金鱼造型和交互。
+- [站点首页](https://zhbalex.github.io/bottled-fir/) 保留[加入直接拖拽的版本](https://github.com/ZHBALEX/bottled-fir/tree/dd589ff)，对应根目录的 [index.html](index.html)。
+- [glass/index.html](glass/index.html) 由当前 `src/` 构建。下文介绍这个版本。
 
 ## 先试这几个动作
 
 - 抓住瓶身拖动并松开，速度会影响抛掷距离、落地回弹和浪高。拖动背景可绕看，滚轮或双指缩放，双击恢复视角。
 - 在水面上轻点或划动，波纹会从指尖传开。双指扭转可倾斜瓶身。
-- **Natural fir** 显示针叶松树，**Jelly tree** 切换到晶莹的果冻树。
+- **Festive** 打开挂球、星星与灯串，**White pine** 只显示松树，**Jelly** 切换到果冻树并显示树身配色。
+- **Glass & water** 切换水色和环境光。链接中的 `?tree=jelly&light=clear` 等参数可直接指定初始外观。
 - 点 **Bottle** 隐藏玻璃瓶、小鱼和水，单独看树。再次点击可放回。
 - 点 **Swirl** 搅出旋流，点 **Drop** 抬起并放落瓶子。用 **Softness** 调节软硬。
 - 向上拖出软木塞，或点 **Pull cork**，再点 **Flip over** 倒水。将软木塞拖回瓶口或点 **Recork** 封口，点 **Refill** 扶正并加满。
@@ -25,18 +34,18 @@
 
 ## 模型边界
 
-树冠、挂球、软木塞、瓶壁、水面、小鱼和瓶底景观均为真实三维几何体。双通道果冻材质会采样树冠背面和内部气泡。玻璃高光和透射为实时光学近似。
+树冠、挂球、软木塞、瓶壁、水面、小鱼和瓶底景观均为真实三维几何体。双通道果冻材质会采样树冠背面和内部气泡。玻璃材质通过屏幕空间采样近似折射。鱼、树和水面先渲染到纹理，再依据瓶壁曲率、水面高度和观察方向采样。近似光程会使部分角度的物体形状与真实光学存在差异。
 
-流体计算限定在瓶子的二维纵剖面。6,348 个初始粒子与 48 × 66 的交错网格进行 FLIP/PIC 速度传递和压力投影。树冠以分布式阻力和两个弹性自由度与流体交换动量。依据粒子在各水柱里的分布重建浪形，再用 145 × 81 的高度场计算指尖涟漪与瓶壁反射。液面网格、玻璃水线和鱼的活动范围共用水面高度。飞出瓶口的水滴按重力运动。这是互动展示用的近似模型，不能预测三维破碎波或精确流量。
+流体计算限定在瓶子的二维纵剖面。6,792 个初始粒子与 48 × 66 的交错网格进行 FLIP/PIC 速度传递和压力投影。树冠以分布式阻力和两个弹性自由度与流体交换动量。依据粒子在各水柱里的分布重建浪形，再用 145 × 81 的高度场计算指尖涟漪与瓶壁反射。液面网格、玻璃水线和鱼的活动范围共用水面高度。飞出瓶口的水滴按重力运动。这是互动展示用的近似模型，不能预测三维破碎波或精确流量。
 
 金鱼根据局部水流调整方向和摆尾速度，在水位下降时游向树后。水层无法容纳整条鱼或剩水不超过 18% 时隐藏，补水后返回。
 
 ## 源码
 
 - `src/tree3d.js`、`src/habitat.js` 和 `src/bottle3d.js` 分别管理树冠及饰物、瓶内小景、玻璃瓶及水面。
-- `src/materials.js` 的 `recipes` 控制四种配色，`studio` 控制光源反射，`gelGL` 控制果冻透射。灯串的尺寸在 `src/tree3d.js` 里配置。
+- `src/materials.js` 的 `recipes` 控制四种配色，`studio` 控制树身光源反射，`gelGL` 控制果冻透射。灯串的尺寸与挂球位置在 `src/tree3d.js` 里配置。`src/bottle3d.js` 中的 `gallery`、`liquidGL` 和 `glassGL` 分别控制环境光、水色与瓶壁折射。
 - `src/fluid.js` 管理水粒子和树冠受力，`src/motion.js` 控制动作和默认软硬度。
-- `src/studio.js` 设置相机和两次绘制，`src/exhibit.html`、`src/exhibit.css`、`src/play.js` 控制界面和手势。
+- `src/studio.js` 设置相机与分层绘制，`src/exhibit.html`、`src/exhibit.css`、`src/play.js` 控制界面和手势。
 - `vendor/three.js` 是 Three.js r180 的离线构建，许可见 [MIT](vendor/three.LICENSE.txt)。
 
 修改后用 Node.js 重新打包并执行测试，无需安装 npm 依赖。
@@ -46,7 +55,7 @@ node build.mjs
 node --test test.cjs fish.test.cjs
 ```
 
-如需本地 HTTP 预览，可运行 `node serve.mjs` 并访问 [本机预览](http://127.0.0.1:41764/)。静态页面本身不需要后台服务。
+如需本地 HTTP 预览，可运行 `node serve.mjs` 并访问 [本机预览](http://127.0.0.1:41764/glass/)。静态页面本身不需要后台服务。
 
 ## 参考
 
