@@ -33,3 +33,41 @@ for(let i=0;i<50;i++){
 }
 assert.notDeepEqual(result.oceanField(.5,.3,1),result.oceanField(.5,.3,9));
 console.log('Personalization, optional stops and periodic animated flow passed');
+
+// Exercise the generator with inert controls. Never open a real share sheet.
+const nodes={};
+function element(id){
+  return {id,children:[],checked:true,value:id==='who'?'Professor Dong':'',
+    append(...list){this.children.push(...list)},replaceChildren(){this.children=[]},
+    setAttribute(){},reset(){}};
+}
+const get=id=>nodes[id]??=element(id);
+const maker=fs.readFileSync(__dirname+'/make.html','utf8').split('<script>')[1].split('</script>')[0];
+const studio=vm.createContext({URL,URLSearchParams,location:new URL('https://zhbalex.github.io/bottled-fir/orbit/make.html'),
+  document:{getElementById:get,createElement:element},setTimeout(){},clearTimeout(){}});
+vm.runInContext(fs.readFileSync(__dirname+'/places.js','utf8')+'\n'+maker,studio);
+function inspect(){
+  context.location=new URL(get('link').value);
+  return vm.runInContext(code[1].split('const by=id=>')[0]+
+    'return {stations,featuredStop,path:createRoute(),request}})()',context);
+}
+assert.equal(inspect().stations.length,11);
+get('list').children[8].children[1].onclick();
+assert.equal(inspect().featuredStop.en,'Charlottesville');
+get('none').onclick();
+assert.equal(inspect().stations.length,0);
+assert(inspect().path.flight(30).length()>1);
+get('place').value='Paris';get('lat').valueAsNumber=48.8566;get('lon').valueAsNumber=2.3522;
+get('craft').checked=false;
+get('add').onsubmit({preventDefault(){},target:get('add')});
+const one=inspect();
+assert.equal(one.stations.length,1);
+assert.equal(one.featuredStop.lat,48.8566);
+assert.equal(one.request.get('craft'),'0');
+assert(one.path.flight(one.featuredStop.at).length()>1);
+assert(new URL(get('email').href).searchParams.get('body').includes(get('link').value));
+get('list').children.at(-1).children[2].onclick();
+assert.equal(inspect().stations.length,0);
+get('reset').onclick();
+assert.equal(inspect().stations.length,11);
+console.log('Maker selection, highlight, empty and single routes, removal and email payload passed');

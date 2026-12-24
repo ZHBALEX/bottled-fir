@@ -14,12 +14,22 @@ function run(maps){
   camera.position.z=5;
   const scene=new T.Scene(),globe=makeGlobe(maps),rider=createRider(),path=createRoute();
   scene.add(globe.body,rider.root);
+  const fleet=spacecraft(globe.spin,request.get('craft')!=='0');
   let w,h,cx,cy,radius,scale,unit,small,ratio,quality=1,slow=0;
   const params=new URL(location.href).searchParams;
-  let now=0,t=wrap(Number(params.get('t'))||0,duration);
+  const opening=featuredStop?featuredStop.at-2.6:0;
+  let now=0,t=wrap(params.has('t')?Number(params.get('t'))||0:opening,duration);
   let tracking=true,play=!params.has('pause');
   let zoom=1,zoomGoal=1,force=0,fv=0,vy=0,vx=0;
-  const focus=path.focus(t);
+  function aim(){
+    const v=path.focus(t);
+    if(!featuredStop)return v;
+    const blend=clamp((5-Math.abs(diffTime(t,featuredStop.at)))/2,0,1);
+    v.lon+=wrap(featuredStop.lon-v.lon+180,360)*blend-180*blend;
+    v.lat=mix(v.lat,clamp(featuredStop.lat-15,-85,85),blend);
+    return v;
+  }
+  const focus=aim();
   const projection=new T.Matrix4(),point=new T.Vector3();
   let dir=-1,bank=0,lastHit=null,pointer=null;
   const contacts=new Map(),dots=[];
@@ -74,7 +84,7 @@ function run(maps){
   }
   function pose(dt){
     if(tracking){
-      const goal=path.focus(t);
+      const goal=aim();
       const f=1-Math.exp(-dt*5.4);
       focus.lon+=f*(wrap(goal.lon-focus.lon+180,360)-180);
       focus.lat=mix(focus.lat,goal.lat,f);
@@ -170,19 +180,25 @@ function run(maps){
       if(p.z<.04)continue;
       dots.push({x:p.x,y:p.y,s});
       const pulse=.6+.4*Math.sin(now*3.1+s.index*2.9);
-      const size=unit*(on?.91:.6);
+      const special=s===featuredStop;
+      const nearby=featuredStop&&!special&&sites[s.index].distanceTo(sites[featuredStop.index])*scale<23;
+      const size=unit*(nearby?.34:special?1.28+.13*pulse:on?.91:.6);
+      if(special){
+        circle(p.x,p.y,unit*10,.89);
+        circle(p.x,p.y,unit*(16+pulse*4),.25+.22*pulse);
+      }
       ctx.save();ctx.globalCompositeOperation='lighter';
       haze(ctx,p.x,p.y,(20+6*pulse)*size,'255,127,29',.65);
       haze(ctx,p.x,p.y,8*size,'255,180,53',1.);
       dot(ctx,p.x,p.y,2.66*size,'#fffadd');
       ctx.fillStyle='#ffe093';spark(ctx,p.x,p.y,(7+pulse*3)*size);
       ctx.restore();
-      if(on){
+      if(on&&!special&&!nearby){
         const q=wrap(now*.65,1);
         circle(p.x,p.y,unit*(8+q*11),1-q);
       }
       const age=diffTime(t,s.at);
-      if(age>0&&age<2.25){
+      if(!nearby&&age>0&&age<2.25){
         const q=age/2.25;
         circle(p.x,p.y,(9+68*(1-(1-q)**2))*unit,1-q);
         for(const {s:mag,a} of confetti.slice(0,40)){
@@ -236,7 +252,8 @@ function run(maps){
     const p=pointer;
     if(p&&!p.span&&e.type==='pointerup'){
       if(!p.moved){
-        const site=dots.find(q=>Math.hypot(q.x-p.x,q.y-p.y)<15);
+        const distance=q=>Math.hypot(q.x-p.x,q.y-p.y);
+        const site=dots.sort((a,b)=>distance(a)-distance(b)).find(q=>distance(q)<15);
         if(site)choose(site.s);
         else if(Math.hypot(p.x-cx,p.y-cy)<scale*1.12){
           fv=1.33;lastHit={x:p.x,y:p.y,start:performance.now()};
@@ -252,7 +269,7 @@ function run(maps){
   canvas.ondblclick=()=>{setTracking(true);zoomGoal=1};
   window.addEventListener('keydown',e=>{
     if(e.key===' '){e.preventDefault();play=!play}
-    if(e.key==='r'){t=now=0;setTracking(true);zoomGoal=1;play=true}
+    if(e.key==='r'){t=opening;now=0;setTracking(true);zoomGoal=1;play=true}
     if(e.key==='f'){setTracking(!tracking);zoomGoal=1}
   });
   let prev=0,raf=0;
@@ -265,6 +282,7 @@ function run(maps){
     const status=path.status(t);
     pose(dt);
     const santa=moveSanta(dt,status);
+    fleet(now,santa.size/scale);
     renderer.render(scene,camera);
     ctx.clearRect(0,0,w,h);
     comet(santa);cities(status,santa);
