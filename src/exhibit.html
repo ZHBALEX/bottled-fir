@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#f6f3eb">
+<title>Christmas Jelly — Forma Lab</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%23095846' d='M16 0L24 13H20L28 22H23L31 30H1L9 22H4L12 13H8Z'/%3E%3C/svg%3E">
+<style>/* styles */</style>
+</head>
+<body>
+<main>
+<header>
+  <div class="logo"><svg viewBox="0 0 40 34" width="39" height="34" aria-hidden="true">
+    <g fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round">
+      <path d="M7 18C10 12 15 2 20 2s10 10 13 16Q20 25 7 18Z"/>
+      <path d="M9 15Q1 21 5 24Q20 31 35 24Q39 21 31 15"/>
+      <path d="M6 20Q-1 25 4 28Q20 36 36 28Q41 25 34 20"/>
+    </g>
+  </svg>Forma Lab</div>
+  <div class="status"><i></i><span id="live">Studio live</span><small>WebGL 2.0</small><button id="expand" data-ico="expand" title="Fullscreen" aria-label="Fullscreen"></button></div>
+</header>
+<section class="stage" aria-label="3D Christmas jelly sculpture">
+  <canvas id="art" tabindex="0" aria-label="Drag to orbit the sculpture, scroll to zoom, tap the tree to wobble. Select the cork to pull it."></canvas>
+  <img id="poster" alt="Still rendering of the bottled fir" hidden>
+  <div id="message" role="status"></div>
+</section>
+<section class="intro">
+  <div class="eyebrow">Material studies <span>/</span> Nº 02</div>
+  <h1>Christmas<br> <em>Jelly<span>.</span></em></h1>
+  <p>A little evergreen in a bottle<br>of winter water.</p>
+</section>
+<section class="panel" aria-label="Specimen controls">
+  <button class="title" id="panel-btn" aria-expanded="true" aria-controls="tools"><span>Specimen controls</span><i data-ico="controls"></i></button>
+  <div id="tools">
+    <div class="label">Colourway <em id="colour">Pine</em></div>
+    <div class="palette" role="group" aria-label="Jelly colour"></div>
+    <section class="tune">
+      <label><span>Softness</span><output for="soft">68%</output><input id="soft" type="range" value="68" min="0" max="100"></label>
+      <label><span>Bottle tilt</span><output for="angle">0°</output><input id="angle" type="range" min="-180" max="180" value="0"></label>
+    </section>
+    <section>
+      <div class="label">Interactions</div>
+      <div class="moves">
+        <button id="swirl" title="Swirl the water (S)"><i data-ico="swirl"></i>Swirl</button>
+        <button id="drop" title="Lift and drop (D)"><i data-ico="drop"></i>Drop</button>
+        <button id="cork" title="Open the bottle (C)" aria-pressed="false"><i data-ico="cork"></i><span>Pull cork</span></button>
+        <button id="flip" title="Flip over (F)"><i data-ico="flip"></i><span>Flip over</span></button>
+      </div>
+    </section>
+    <section class="playback">
+      <button id="glass" title="Show or hide the bottle" aria-pressed="true"><i data-ico="bottle"></i>Bottle</button>
+      <button id="spin" title="Auto rotate" aria-pressed="false"><i data-ico="spin"></i>Spin</button>
+      <button id="refill" title="Return upright and fill the bottle"><i data-ico="water"></i>Refill</button>
+      <button id="pause" title="Pause or resume (Space)" aria-pressed="false"><i data-ico="pause"></i><span>Pause</span></button>
+      <button id="reset" title="Reset (R)"><i data-ico="reset"></i>Reset</button>
+    </section>
+  </div>
+</section>
+<section class="caption">
+  <div class="eyebrow">Fig. 02 <span>/</span> <b id="condition">Sealed</b></div>
+  <em id="species">Bottled fir</em>
+</section>
+<footer>
+  <div><i data-ico="mouse"></i><span>Drag to orbit</span><span>Scroll to zoom</span><span>Tap to wobble</span></div>
+  <div class="data"><i data-ico="pulse"></i><span id="water">Water 100%</span><span id="motion">At rest</span><button id="about" aria-label="How to play" data-ico="info"></button></div>
+</footer>
+<dialog id="notes">
+  <form method="dialog"><button aria-label="Close" data-ico="close"></button></form>
+  <div class="eyebrow">Field notes</div>
+  <h2>Play with the fir</h2>
+  <p>Drag anywhere on the stage to turn the view. Use two fingers or scroll to zoom. Tap the tree to make it wobble. Select <b>Bottle</b> to see the jelly by itself.</p>
+  <p>Tap the cork, then use <b>Flip over</b> to pour. Put the cork back to stop the flow. <b>Refill</b> returns the bottle upright.</p>
+  <p>The glass, fir and fish are 3D models. A lightweight two-dimensional fluid simulation drives the water level, circulation and branch motion. The fish are little glass ornaments.</p>
+</dialog>
+<noscript>Enable JavaScript to play with the sculpture.</noscript>
+</main>
+<!-- code -->
+</body></html>
