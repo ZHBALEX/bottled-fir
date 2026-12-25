@@ -127,7 +127,7 @@ function refresh(){
   el('count').textContent=selected.length+' / '+items.length;
   el('featured').textContent=focus?'✦ '+focus.name:'无指定高亮';
   const url=new URL(location.protocol==='file:'?'./index.html':'./',location.href);
-  url.search='?v=17';url.hash=hash.toString();
+  url.search='?v=18';url.hash=hash.toString();
   const publicURL=new URL(url.search+url.hash,'https://zhbalex.github.io/bottled-fir/orbit/').href;
   el('link').value=publicURL;el('view').href=url.href;
   el('email').href='mailto:?subject='+encodeURIComponent('Merry Christmas'+(name?', '+name:''))+'&body='+encodeURIComponent('✦ Merry Christmas!\n\n'+publicURL);
