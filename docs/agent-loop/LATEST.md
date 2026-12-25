@@ -1,1 +1,1 @@
-[Larger pine](reports/20261225T034302Z-pine.md)
+[38 destinations](reports/20261225T171237Z-places.md)

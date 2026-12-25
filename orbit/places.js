@@ -23,7 +23,21 @@ const baseStops=[
   ['新泽西（普林斯顿）','Princeton, NJ',40.3573,-74.6672],
   ['理海大学','Lehigh University',40.6069,-75.3783],
   ['巴黎','Paris',48.8566,2.3522],
-  ['伦敦','London',51.5074,-0.1278]
+  ['伦敦','London',51.5074,-0.1278],
+  ['武汉','Wuhan',30.5928,114.3055],
+  ['昆明','Kunming',25.0389,102.7183],
+  ['南京','Nanjing',32.0603,118.7969],
+  ['西安','Xi’an',34.3416,108.9398],
+  ['堪培拉','Canberra',-35.2809,149.13],
+  ['斯德哥尔摩','Stockholm',59.3293,18.0686],
+  ['加州大学圣迭戈分校','UCSD',32.8801,-117.234],
+  ['多伦多','Toronto',43.6532,-79.3832],
+  ['博伊西','Boise',43.615,-116.2023],
+  ['东京','Tokyo',35.6762,139.6503],
+  ['上海','Shanghai',31.2304,121.4737],
+  ['孟买','Mumbai',19.076,72.8777],
+  ['香港','Hong Kong',22.3193,114.1694],
+  ['荷兰（阿姆斯特丹）','Amsterdam, Netherlands',52.3676,4.9041]
 ];
 // Permanent additions: one [label, latitude, longitude] row per stop.
 // Coordinates in degrees, east/north positive. Labels never appear on screen.
