@@ -2,6 +2,11 @@
   const button=el('gif'),status=el('gifStatus'),save=el('saveGif');
   const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
   let active=null;
+  button.invalidate=()=>{
+    if(active)active.cancel=true;
+    if(!save.hidden){URL.revokeObjectURL(save.href);save.hidden=true}
+    status.textContent='6 秒 · 640 × 640 · 循环播放';
+  };
   button.onclick=async()=>{
     if(active){active.cancel=true;return}
     const job=active={cancel:false};
@@ -25,10 +30,18 @@
       const c=out.getContext('2d',{willReadFrequently:true});
       const gif=gifenc.GIFEncoder();
       // A shared palette keeps dark gradients stable between frames.
+      const first=document.createElement('canvas');
+      first.width=first.height=640;
       let palette;
       for(let i=0;i<75;i++){
         if(job.cancel)return;
         frame.contentWindow.drawCardFrame(c);
+        if(!i)first.getContext('2d').drawImage(out,0,0);
+        // Ease the end back into the opening, leaving the message stationary.
+        if(i>=67){
+          c.globalAlpha=.5-.5*Math.cos(Math.PI*(i-66)/9);
+          c.drawImage(first,0,0);c.globalAlpha=1;
+        }
         const pixels=c.getImageData(0,0,640,640).data;
         if(!palette)palette=gifenc.quantize(pixels,256);
         gif.writeFrame(gifenc.applyPalette(pixels,palette),640,640,
@@ -41,7 +54,7 @@
       const blob=new Blob([gif.bytesView()],{type:'image/gif'});
       save.href=URL.createObjectURL(blob);save.hidden=false;
       status.textContent='已生成 · '+(blob.size/1048576).toFixed(1)+' MB';
-      save.click();
+      try{save.click()}catch{status.textContent='请点击保存动图'}
     }catch(error){
       console.error(error);
       status.textContent='导出失败，请在线打开并启用 WebGL 2 后重试。';

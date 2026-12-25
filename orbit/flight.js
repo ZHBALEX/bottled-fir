@@ -14,10 +14,12 @@ function run(maps){
   camera.position.z=5;
   const scene=new T.Scene(),globe=makeGlobe(maps),rider=createRider(),path=createRoute();
   scene.add(globe.body,rider.root);
-  const fleet=spacecraft(globe.spin,request.get('craft')!=='0');
+  const swarm=request.get('craft')==='0'?null:constellation(globe.spin);
   let w,h,cx,cy,radius,scale,unit,small,ratio,quality=1,slow=0;
   const params=new URL(location.href).searchParams;
-  const opening=featuredStop?featuredStop.at-2.6:0;
+  const exporting=params.has('gif') && parent!==window;
+  const destination=featuredStop||stations[0];
+  const opening=featuredStop?featuredStop.at-2.6:exporting&&destination?destination.at-2.6:0;
   let now=0,t=wrap(params.has('t')?Number(params.get('t'))||0:opening,duration);
   let tracking=true,play=!params.has('pause');
   let zoom=1,zoomGoal=1,force=0,fv=0,vy=0,vx=0;
@@ -69,7 +71,7 @@ function run(maps){
     const landscape=h<506&&w>h;
     cx=w*.5;cy=h*.456;
     radius=Math.min(w*.409,h*.347);
-    ratio=Math.min(2,Math.max(1.12,devicePixelRatio),Math.sqrt(3900000/w/h));
+    ratio=exporting?1:Math.min(2,Math.max(1.12,devicePixelRatio),Math.sqrt(3900000/w/h));
     renderer.setPixelRatio(ratio*quality);renderer.setSize(w,h,false);
     for(const c of [ctx,sky]){
       c.canvas.width=Math.round(w*ratio);c.canvas.height=Math.round(h*ratio);
@@ -272,7 +274,6 @@ function run(maps){
     if(e.key==='r'){t=opening;now=0;setTracking(true);zoomGoal=1;play=true}
     if(e.key==='f'){setTracking(!tracking);zoomGoal=1}
   });
-  const exporting=params.has('gif') && parent!==window;
   let prev=0,raf=0;
   function frame(ms){
     const dt=prev?clamp((ms-prev)/1000,0,.09):0;
@@ -283,7 +284,7 @@ function run(maps){
     const status=path.status(t);
     pose(dt);
     const santa=moveSanta(dt,status);
-    fleet(now,santa.size/scale);
+    swarm?.(now,ratio*quality,scale,destination&&sites[destination.index],destination?diffTime(t,destination.at):-1);
     renderer.render(scene,camera);
     ctx.clearRect(0,0,w,h);
     comet(santa);cities(status,santa);
@@ -311,6 +312,7 @@ function run(maps){
       c.fillText(recipient?'Merry Christmas,':'Merry Christmas',cx,recipient?586:600);
       if(recipient){
         c.fillStyle='#e7cfa6';c.font='italic 29px Georgia, serif';
+        if(c.measureText(recipient).width>w-46)c.font='italic 21px Georgia, serif';
         c.fillText(recipient,cx,621,w-46);
       }
     };

@@ -76,3 +76,24 @@ assert.equal(inspect().stations.length,0);
 get('reset').onclick();
 assert.equal(inspect().stations.length,11);
 console.log('Maker selection, highlight, empty and single routes, removal and email payload passed');
+
+// Ensure a changed greeting cannot keep exposing an earlier download.
+let revoked;
+get('saveGif').hidden=false;
+get('saveGif').href='blob:previous';
+studio.URL={revokeObjectURL(value){revoked=value}};
+vm.runInContext(fs.readFileSync(__dirname+'/export.js','utf8'),studio);
+get('gif').invalidate();
+assert.equal(revoked,'blob:previous');
+assert(get('saveGif').hidden);
+const satellites=vm.runInContext(code[1].split('const by=id=>')[0]+
+ 'return {elements,constellation}})()',context);
+context.addEventListener=()=>{};
+const group=new context.THREE.Group();
+const step=satellites.constellation(group);
+step(0,1,300,unit(38,-78),1);
+const points=group.children[0],vertices=points.geometry.attributes.position;
+assert.equal(vertices.count,satellites.elements.length);
+assert(vertices.count>10000&&vertices.array.every(Number.isFinite));
+assert.equal(points.material.uniforms.wave.value,.72);
+console.log(vertices.count+' orbital positions and GIF invalidation passed');
