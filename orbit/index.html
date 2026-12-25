@@ -4751,6 +4751,7 @@ function run(maps){
     if(e.key==='r'){t=opening;now=0;setTracking(true);zoomGoal=1;play=true}
     if(e.key==='f'){setTracking(!tracking);zoomGoal=1}
   });
+  const exporting=params.has('gif') && parent!==window;
   let prev=0,raf=0;
   function frame(ms){
     const dt=prev?clamp((ms-prev)/1000,0,.09):0;
@@ -4769,9 +4770,30 @@ function run(maps){
       const age=(performance.now()-lastHit.start)/600;
       if(age<1)circle(lastHit.x,lastHit.y,15+80*age,1-age);else lastHit=null;
     }
+    if(exporting)return;
     slow=dt>.044?slow+1:Math.max(0,slow-1);
     if(slow>29&&quality>.72){quality*=.84;resize();slow=0}
     raf=requestAnimationFrame(frame);
+  }
+  // Step an isolated copy at fixed intervals, independent of GPU speed.
+  if(exporting){
+    resize();
+    let tick=1;
+    window.drawCardFrame=(c)=>{
+      frame(tick);tick+=80;
+      if(renderer.getContext().isContextLost())throw Error('WebGL context lost');
+      c.fillStyle='#000';c.fillRect(0,0,w,h);
+      for(const layer of [back,canvas,hud])c.drawImage(layer,0,0,w,h);
+      c.textAlign='center';c.fillStyle='#ae9980';c.font='13px monospace';
+      c.fillText('✦   2 0 2 6   ✦',cx,549);
+      c.fillStyle='#f3f3f1';c.font='32px Georgia, serif';
+      c.fillText(recipient?'Merry Christmas,':'Merry Christmas',cx,recipient?586:600);
+      if(recipient){
+        c.fillStyle='#e7cfa6';c.font='italic 29px Georgia, serif';
+        c.fillText(recipient,cx,621,w-46);
+      }
+    };
+    return;
   }
   document.addEventListener('visibilitychange',()=>{
     cancelAnimationFrame(raf);prev=0;

@@ -59,6 +59,7 @@ aside{position:sticky;top:12px;align-self:start;min-width:0}
 <div id="preview"><div class="bar summary"><small>收件人视图</small><small class="gold" id="featured"></small><a class="quiet" id="view" target="_blank" rel="noopener">全屏预览 ↗</a></div>
 <iframe title="贺卡预览"></iframe></div>
 <div class="actions"><button class="primary" id="share">分享贺卡 ↗</button><button id="copy">复制链接</button><a id="email">用邮件发送</a></div>
+<div class="bar" style="margin-bottom:12px"><button class="gold" id="gif">↓ 导出 GIF</button><small id="gifStatus" role="status">6 秒 · 640 × 640 · 循环播放</small><a id="saveGif" hidden download="Christmas-Orbit.gif">保存动图</a></div>
 <input id="link" readonly aria-label="贺卡链接"><div id="note" role="status"></div>
 <small>称呼与坐标随链接分享。发送前请核对预览，不要填写私人住址。</small>
 </aside></main>
@@ -107,7 +108,7 @@ function refresh(){
   el('count').textContent=selected.length+' / '+items.length;
   el('featured').textContent=focus?'✦ '+focus.name:'无指定高亮';
   const url=new URL(location.protocol==='file:'?'./index.html':'./',location.href);
-  url.search='?v=13';url.hash=hash.toString();
+  url.search='?v=14';url.hash=hash.toString();
   const publicURL=new URL(url.search+url.hash,'https://zhbalex.github.io/bottled-fir/orbit/').href;
   el('link').value=publicURL;el('view').href=url.href;
   el('email').href='mailto:?subject='+encodeURIComponent('Merry Christmas'+(name?', '+name:''))+'&body='+encodeURIComponent('✦ Merry Christmas!\n\n'+publicURL);
@@ -144,4 +145,4 @@ el('share').onclick=async()=>{
   catch(e){if(e.name!=='AbortError')await copy()}
 };
 el('who').oninput=refresh;el('craft').onchange=refresh;reset();
-</script></html>
+</script><script src="../vendor/gifenc.js"></script><script src="export.js?v=14"></script></html>

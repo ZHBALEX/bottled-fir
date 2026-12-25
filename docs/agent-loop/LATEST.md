@@ -1,1 +1,1 @@
-[OSCAR currents](reports/20261225T013636Z-oscar.md)
+[GIF export](reports/20261225T020400Z-gif.md)

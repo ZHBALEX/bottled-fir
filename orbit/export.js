@@ -1,0 +1,53 @@
+(()=>{
+  const button=el('gif'),status=el('gifStatus'),save=el('saveGif');
+  const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+  let active=null;
+  button.onclick=async()=>{
+    if(active){active.cancel=true;return}
+    const job=active={cancel:false};
+    const url=new URL(el('view').href);
+    url.searchParams.set('gif','1');
+    const frame=document.createElement('iframe');
+    frame.style.cssText='position:fixed;left:-700px;top:0;width:640px;height:640px;pointer-events:none';
+    frame.tabIndex=-1;frame.setAttribute('aria-hidden','true');
+    button.textContent='取消导出';status.textContent='正在准备地球影像…';
+    if(!save.hidden){URL.revokeObjectURL(save.href);save.hidden=true}
+    try{
+      frame.src=url.href;document.body.append(frame);
+      const start=Date.now();
+      while(!frame.contentWindow.drawCardFrame){
+        if(job.cancel)return;
+        if(Date.now()-start>45000)throw Error('Card load timeout');
+        await wait(100);
+      }
+      const out=document.createElement('canvas');
+      out.width=out.height=640;
+      const c=out.getContext('2d',{willReadFrequently:true});
+      const gif=gifenc.GIFEncoder();
+      // A shared palette keeps dark gradients stable between frames.
+      let palette;
+      for(let i=0;i<75;i++){
+        if(job.cancel)return;
+        frame.contentWindow.drawCardFrame(c);
+        const pixels=c.getImageData(0,0,640,640).data;
+        if(!palette)palette=gifenc.quantize(pixels,256);
+        gif.writeFrame(gifenc.applyPalette(pixels,palette),640,640,
+          {palette:i?undefined:palette,delay:80,repeat:0});
+        status.textContent='正在导出 '+Math.round((i+1)*100/75)+'%';
+        await wait(10);
+      }
+      if(job.cancel)return;
+      gif.finish();
+      const blob=new Blob([gif.bytesView()],{type:'image/gif'});
+      save.href=URL.createObjectURL(blob);save.hidden=false;
+      status.textContent='已生成 · '+(blob.size/1048576).toFixed(1)+' MB';
+      save.click();
+    }catch(error){
+      console.error(error);
+      status.textContent='导出失败，请在线打开并启用 WebGL 2 后重试。';
+    }finally{
+      frame.remove();active=null;button.textContent='↓ 导出 GIF';
+      if(job.cancel)status.textContent='已取消导出';
+    }
+  };
+})();
