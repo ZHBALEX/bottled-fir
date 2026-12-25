@@ -1,4 +1,14 @@
 (()=>{
+  // The opening frame precedes the water. Reserve part of the shared GIF
+  // palette for the blue tracer filaments and their dark antialiased edges.
+  function cardPalette(pixels,water){
+    if(!water)return gifenc.quantize(pixels,256);
+    const palette=gifenc.quantize(pixels,216);
+    const ramps=[[0,5,12],[15,45,71],[34,87,124],[57,145,184],[114,209,233],[230,251,255]];
+    for(let i=0;i<5;i++)for(let k=0;k<8;k++)
+      palette.push(ramps[i].map((v,c)=>Math.round(v+(ramps[i+1][c]-v)*k/8)));
+    return palette;
+  }
   const button=el('gif'),status=el('gifStatus'),save=el('saveGif');
   const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
   let active=null;
@@ -43,7 +53,7 @@
           c.drawImage(first,0,0);c.globalAlpha=1;
         }
         const pixels=c.getImageData(0,0,640,640).data;
-        if(!palette)palette=gifenc.quantize(pixels,256);
+        if(!palette)palette=cardPalette(pixels,url.pathname.endsWith('/water.html'));
         gif.writeFrame(gifenc.applyPalette(pixels,palette),640,640,
           {palette:i?undefined:palette,delay:80,repeat:0});
         status.textContent='正在导出 '+Math.round((i+1)*100/75)+'%';

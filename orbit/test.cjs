@@ -63,6 +63,23 @@ for(const site of sites){
   assert.equal(inspect().featuredStop.en,site.en);
   assert.equal(inspect().request.get('to'),'Professor Dong');
 }
+// Changing the artwork must carry the same name, focus and route into the GIF and link.
+const originalHash=new URL(get('link').value).hash;
+for(const style of ['water','aircraft','silver']){
+  get(style).onclick();
+  const share=new URL(get('link').value);
+  const file=style==='silver'?'':style+'.html';
+  assert.equal(share.pathname,'/bottled-fir/orbit/'+file);
+  assert.equal(share.hash,originalHash);
+  assert.equal(get('view').href,share.href);
+  assert(new URL(get('email').href).searchParams.get('body').includes(share.href));
+  const html=fs.readFileSync(__dirname+'/'+(file||'index.html'),'utf8');
+  const scripts=[...html.matchAll(/<script>([\s\S]*?)<\/script>/g)];
+  assert.equal(scripts.length,2);
+  new vm.Script(scripts[1][1]);
+  assert(html.includes('const edition="'+style+'"'));
+  assert(!html.includes('/* GREETING */'));
+}
 get('reset').onclick();
 get('list').children[8].children[1].onclick();
 assert.equal(inspect().featuredStop.en,'Charlottesville');

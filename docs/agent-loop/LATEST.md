@@ -1,1 +1,1 @@
-[38 destinations](reports/20261225T171237Z-places.md)
+[Aircraft and water cards](reports/20261225T233225Z-formations.md)

@@ -29,6 +29,9 @@ form input{font-size:13px}form button{color:#edcd99}form small{grid-column:1/-1}
 #preview{background:black;border:1px solid #272931;border-radius:18px;overflow:hidden}
 iframe{width:100%;display:block;height:clamp(405px,61vh,765px);border:0}
 aside{position:sticky;top:12px;align-self:start;min-width:0}
+.summary{gap:5px}.summary>div{display:flex;align-items:center;gap:3px}
+#featured{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media(max-width:540px){.summary>small:first-child{display:none}.summary .quiet{padding:3px}}
 .summary{padding:13px 17px;border-bottom:1px solid #22252b;background:#101215}
 .actions{margin:15px 0;flex-wrap:wrap}.actions>*{flex:1;text-align:center}
 .primary{background:#ebc994;border-color:#ebc994;color:#18130a}.primary:hover{background:#ffe1b1;color:#18130a}
@@ -37,10 +40,20 @@ aside{position:sticky;top:12px;align-self:start;min-width:0}
 @media(max-width:880px){main{display:flex;flex-direction:column;gap:8px}aside{position:static;width:100%}iframe{height:min(70vh,540px)}.actions>*{font-size:13px}#list{max-height:275px}}
 #city{display:block;width:100%;font:inherit;background:#0e1013;color:#f3d7a5;border:1px solid #453e33;padding:10px;border-radius:9px;margin:8px 0}
 #cityHint{display:block;margin-bottom:14px}
+#editions{display:flex;gap:4px;border-radius:10px;padding:4px;margin:9px 0 16px;background:#090b10;border:1px solid #262a32}
+#editions button{flex:1;padding:7px 1px;font-size:13px;border:1px solid transparent;background:none;color:#aeb6c2}
+#editions button[aria-pressed=true]{background:#27251f;color:#ffdfab;border-color:#695538}
+#editions button:hover{color:#fff}
 </style>
 <header><b><em>✦</em> Santa’s Orbit</b><small>2026　/　圣诞贺卡制作台</small></header>
 <main><section>
 <div class="box">
+<span id="editionLabel">松树动画</span>
+<div id="editions" role="group" aria-labelledby="editionLabel">
+  <button id="silver" aria-pressed="true">银白粒子</button>
+  <button id="aircraft" aria-pressed="false">飞机编队</button>
+  <button id="water" aria-pressed="false">水流松树</button>
+</div>
 <label for="who">收件人称呼</label><input id="who" maxlength="45" value="Professor Dong" placeholder="留空制作通用贺卡">
 <label for="city">收件人所在城市</label>
 <select id="city"></select><small id="cityHint">选定后，贺卡和 GIF 都会从飞抵这座城市前开始。</small>
@@ -60,7 +73,7 @@ aside{position:sticky;top:12px;align-self:start;min-width:0}
 </form></div>
 </section>
 <aside>
-<div id="preview"><div class="bar summary"><small>收件人视图</small><small class="gold" id="featured"></small><a class="quiet" id="view" target="_blank" rel="noopener">全屏预览 ↗</a></div>
+<div id="preview"><div class="bar summary"><small>收件人视图</small><small class="gold" id="featured"></small><div><button type="button" class="quiet" id="replay">↻ 重播</button><a class="quiet" id="view" target="_blank" rel="noopener">全屏预览 ↗</a></div></div>
 <iframe title="贺卡预览"></iframe></div>
 <div class="actions"><button class="primary" id="share">分享贺卡 ↗</button><button id="copy">复制链接</button><a id="email">用邮件发送</a></div>
 <div class="bar" style="margin-bottom:12px"><button class="gold" id="gif">↓ 导出 GIF</button><small id="gifStatus" role="status">6 秒 · 640 × 640 · 循环播放</small><a id="saveGif" hidden download="Christmas-Orbit.gif">保存动图</a></div>
@@ -71,6 +84,10 @@ aside{position:sticky;top:12px;align-self:start;min-width:0}
 <script>
 const el=id=>document.getElementById(id);
 let items,focus,timer;
+const editions=['silver','aircraft','water'];
+let edition=new URL(location.href).searchParams.get('style');
+if(!editions.includes(edition))edition='silver';
+for(const key of editions)el(key).onclick=()=>{edition=key;refresh()};
 const coords=s=>[s.lat,s.lon].join(',');
 function reset(){
   items=baseStops.map(([name,en,lat,lon],id)=>({id,name:en==='UCLA'?'UCLA':name,en,lat,lon,on:true}));
@@ -126,9 +143,11 @@ function refresh(){
   if(!el('craft').checked)hash.set('craft','0');
   el('count').textContent=selected.length+' / '+items.length;
   el('featured').textContent=focus?'✦ '+focus.name:'无指定高亮';
-  const url=new URL(location.protocol==='file:'?'./index.html':'./',location.href);
-  url.search='?v=19';url.hash=hash.toString();
-  const publicURL=new URL(url.search+url.hash,'https://zhbalex.github.io/bottled-fir/orbit/').href;
+  for(const key of editions)el(key).setAttribute('aria-pressed',String(key===edition));
+  const file=edition==='silver'?'':edition+'.html';
+  const url=new URL('./'+(file||(location.protocol==='file:'?'index.html':'')),location.href);
+  url.search='?v=20';url.hash=hash.toString();
+  const publicURL=new URL(file+url.search+url.hash,'https://zhbalex.github.io/bottled-fir/orbit/').href;
   el('link').value=publicURL;el('view').href=url.href;
   el('email').href='mailto:?subject='+encodeURIComponent('Merry Christmas'+(name?', '+name:''))+'&body='+encodeURIComponent('✦ Merry Christmas!\n\n'+publicURL);
   el('note').textContent='';
@@ -137,6 +156,11 @@ function refresh(){
     frame.src=url.href;old.replaceWith(frame);
   },350);
 }
+el('replay').onclick=()=>{
+  const frame=document.querySelector('iframe');
+  if(location.protocol==='file:'){frame.src=el('view').href;return}
+  frame.contentWindow.dispatchEvent(new frame.contentWindow.KeyboardEvent('keydown',{key:'r'}));
+};
 el('reset').onclick=reset;
 for(const id of ['none','all'])el(id).onclick=()=>{
   items.forEach(s=>s.on=id==='all');if(id==='none')focus=null;render();
@@ -164,4 +188,4 @@ el('share').onclick=async()=>{
   catch(e){if(e.name!=='AbortError')await copy()}
 };
 el('who').oninput=refresh;el('craft').onchange=refresh;reset();
-</script><script src="../vendor/gifenc.js"></script><script src="export.js?v=15"></script></html>
+</script><script src="../vendor/gifenc.js"></script><script src="export.js?v=20"></script></html>
