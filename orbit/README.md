@@ -14,7 +14,7 @@
 
 默认增加 Washington DC、Charlottesville、Orlando（代表佛州）及 UCLA。临时加站只影响这份链接，长期增加的地点写在 places.js 的 extraStops 数组里，再执行构建和测试。按最少增加的球面距离插入新站并延长航程。
 
-ocean.js 用随时间变化的二维流函数平流粒子。灰色流迹只在海域显示，用于艺术表达，不代表实测海流。
+ocean.js 使用 Earth & Space Research 的 [OSCAR 2014-01-31 分析场](https://github.com/cambecc/earth/blob/master/public/data/oscar/20140131-surface-currents-oscar-0.33.json)，网格间距 1/3°，标称深度 15 m。下载该文件后用 node orbit/pack.mjs 文件路径 生成 maps/oscar.bin，再构建。每个速度分量按 1/64 m/s 量化，最大绝对值约 1.98 m/s。粒子用双线性插值及中点积分，速度经非线性压缩和加速，展示固定流场中的流向，无实时预报含义。
 
 ## 制卡控制台
 打开 [制卡页](https://zhbalex.github.io/bottled-fir/orbit/make.html?v=12)，勾选途经城市，或输入名称和经纬度添加地点。点星标指定一个重点地点，开场会提前几秒迎接飞越。复制或分享前可先预览。链接包含称呼和地点信息，任何拿到链接的人都可查看。邮件按钮仅打开草稿。

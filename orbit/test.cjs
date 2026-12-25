@@ -20,7 +20,7 @@ for(let i=0;i<=duration*60;i++){
 }
 assert(!/<(header|nav|footer|aside)/.test(page));
 console.log(sites.length+' flyovers, continuous orbit, rider animation and standalone card passed');
-const guest=vm.createContext({AbortController,URL,URLSearchParams,console,location:{hash:'#to=Professor+Dong&pin=48.8566,2.3522&pin=92,0&pin=48.8566,2.3522'}});
+const guest=vm.createContext({AbortController,URL,URLSearchParams,console,atob,location:{hash:'#to=Professor+Dong&pin=48.8566,2.3522&pin=92,0&pin=48.8566,2.3522'}});
 vm.runInContext(code[0],guest);
 const result=vm.runInContext(code[1].split('const by=id=>')[0]+
  'return {recipient,stations,path:createRoute(),oceanField}})()',guest);
@@ -29,10 +29,15 @@ assert.equal(result.stations.length,sites.length+1);
 for(const s of result.stations)assert(result.path.ground(s.at).distanceTo(unit(s.lat,s.lon))<1e-7);
 for(let i=0;i<50;i++){
   const a=result.oceanField(0,i/50,1),b=result.oceanField(1,i/50,1);
-  assert(Math.hypot(a[0]-b[0],a[1]-b[1])<1e-9);
+  assert.deepEqual(a,b);
 }
-assert.notDeepEqual(result.oceanField(.5,.3,1),result.oceanField(.5,.3,9));
-console.log('Personalization, optional stops and periodic animated flow passed');
+const current=(lon,lat)=>result.oceanField((180+lon)/360,(90-lat)/180);
+assert.equal(current(-100,40),null);
+for(const [lon,lat,u,v] of [[-74,36,1.16,.84],[-140,0,-.58,-.16],[143,35,.1,.12]]){
+  const actual=current(lon,lat);
+  assert(Math.abs(actual[0]-u)<.008&&Math.abs(actual[1]-v)<.008);
+}
+console.log('Personalization, optional stops and OSCAR vectors, land mask and antimeridian passed');
 
 // Exercise the generator with inert controls. Never open a real share sheet.
 const nodes={};
