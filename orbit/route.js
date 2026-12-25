@@ -12,11 +12,12 @@ const recipient=Array.from((request.get('to')||'').replace(/[\u0000-\u001f\u202a
 // Extra stops are inserted by least added great-circle distance. Shift
 // subsequent events so the rider has time to reach each new beacon.
 const keep=request.has("keep")?request.get("keep").split(","):null;
-const stations=baseStops.filter((_,i)=>!keep||keep.includes(String(i))).map(([name,en,lat,lon,at])=>({name,en,lat,lon,at}));
+const selectedStops=baseStops.filter((_,i)=>!keep||keep.includes(String(i)));
+const stations=selectedStops.filter(row=>row.length===5).map(([name,en,lat,lon,at])=>({name,en,lat,lon,at}));
 // Sparse selections still need a gentle Pacific crossing.
 if(!stations.some(s=>s.lon<-65))guides.push([72,41,-86],[84,40,-125]);
 let duration=100;
-function insertStop(name,lat,lon){
+function insertStop(name,lat,lon,en=name){
   if(!Number.isFinite(lat)||!Number.isFinite(lon)||Math.abs(lat)>90||Math.abs(lon)>180)return;
   const p=unitPoint(lat,lon);
   const nodes=[...stations,...guides.map(([at,lat,lon])=>({at,lat,lon}))].sort((a,b)=>a.at-b.at);
@@ -31,8 +32,9 @@ function insertStop(name,lat,lon){
   }
   for(const s of stations)if(s.at>at)s.at+=delay;
   for(const g of guides)if(g[0]>at)g[0]+=delay;
-  stations.push({name,en:name,lat,lon,at:at+delay});duration+=delay;
+  stations.push({name,en,lat,lon,at:at+delay});duration+=delay;
 }
+for(const [name,en,lat,lon,at] of selectedStops)if(at===undefined)insertStop(name,lat,lon,en);
 for(const row of extraStops)insertStop(...row);
 for(const pair of request.getAll('pin').slice(0,30)){
   if(/^-?\d+(?:\.\d+)?,-?\d+(?:\.\d+)?$/.test(pair))insertStop('Guest',...pair.split(',').map(Number));

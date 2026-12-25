@@ -20,7 +20,7 @@ for(let i=0;i<=duration*60;i++){
 }
 assert(!/<(header|nav|footer|aside)/.test(page));
 console.log(sites.length+' flyovers, continuous orbit, rider animation and standalone card passed');
-const guest=vm.createContext({AbortController,URL,URLSearchParams,console,atob,location:{hash:'#to=Professor+Dong&pin=48.8566,2.3522&pin=92,0&pin=48.8566,2.3522'}});
+const guest=vm.createContext({AbortController,URL,URLSearchParams,console,atob,location:{hash:'#to=Professor+Dong&pin=41.9028,12.4964&pin=92,0&pin=41.9028,12.4964'}});
 vm.runInContext(code[0],guest);
 const result=vm.runInContext(code[1].split('const by=id=>')[0]+
  'return {recipient,stations,path:createRoute(),oceanField}})()',guest);
@@ -56,25 +56,32 @@ function inspect(){
   return vm.runInContext(code[1].split('const by=id=>')[0]+
     'return {stations,featuredStop,path:createRoute(),request}})()',context);
 }
-assert.equal(inspect().stations.length,11);
+assert.equal(inspect().stations.length,sites.length);
+for(const site of sites){
+  get('city').value=[site.lat,site.lon].join(',');
+  get('city').onchange();
+  assert.equal(inspect().featuredStop.en,site.en);
+  assert.equal(inspect().request.get('to'),'Professor Dong');
+}
+get('reset').onclick();
 get('list').children[8].children[1].onclick();
 assert.equal(inspect().featuredStop.en,'Charlottesville');
 get('none').onclick();
 assert.equal(inspect().stations.length,0);
 assert(inspect().path.flight(30).length()>1);
-get('place').value='Paris';get('lat').valueAsNumber=48.8566;get('lon').valueAsNumber=2.3522;
+get('place').value='Rome';get('lat').valueAsNumber=41.9028;get('lon').valueAsNumber=12.4964;
 get('craft').checked=false;
 get('add').onsubmit({preventDefault(){},target:get('add')});
 const one=inspect();
 assert.equal(one.stations.length,1);
-assert.equal(one.featuredStop.lat,48.8566);
+assert.equal(one.featuredStop.lat,41.9028);
 assert.equal(one.request.get('craft'),'0');
 assert(one.path.flight(one.featuredStop.at).length()>1);
 assert(new URL(get('email').href).searchParams.get('body').includes(get('link').value));
 get('list').children.at(-1).children[2].onclick();
 assert.equal(inspect().stations.length,0);
 get('reset').onclick();
-assert.equal(inspect().stations.length,11);
+assert.equal(inspect().stations.length,sites.length);
 console.log('Maker selection, highlight, empty and single routes, removal and email payload passed');
 
 // Ensure a changed greeting cannot keep exposing an earlier download.
