@@ -29,18 +29,7 @@ craft.js 中的白色空间站和两颗卫星使用虚构轨道，可在制卡�
 ## 指定收件人城市
 在称呼下选择城市，自动勾选对应站点并同步星标、预览和 GIF。新增地点使用不带时间的四列记录，按最小额外球面距离插入。只在 baseStops 末尾追加，保留旧链接中的数字编号。双城采用两市之间的代表点，新泽西采用普林斯顿。
 
-## 三种松树动画
+## 独立作品
+[制作台](https://zhbalex.github.io/bottled-fir/orbit/make.html?v=21) 同时提供地球、[飞机编队](../winter/aircraft.html)和[水立方](../winter/water.html)。城市、航线、卫星仅适用于地球。切换作品会保留称呼和制作台上的选择。两个新版的分享地址只携带称呼。
 
-[制卡台](https://zhbalex.github.io/bottled-fir/orbit/make.html?v=20) 支持保留同一称呼、路线和城市，切换三种独立的贺卡页面。选择后可重播、分享或导出 6 秒 GIF。键盘 R 重播。
-
-- [银白粒子](https://zhbalex.github.io/bottled-fir/orbit/) 保留原有卫星粒子松树。原有链接与 38 个地点编号不变。
-- [飞机编队](https://zhbalex.github.io/bottled-fir/orbit/aircraft.html) 有 58 架飞机，使用五种程序化绘制的民用机型。编队是虚构表演。
-- [水流松树](https://zhbalex.github.io/bottled-fir/orbit/water.html) 将弯曲通道的速度场用于枝条。两个新版开场均对准收件人城市，未指定时选首站。关闭卫星仍可看到新动画。
-
-构建时分别嵌入 silver.js，或 formation.js 与 aircraft.js / water.js。每张卡均为可离线打开的独立 HTML，制卡和 GIF 导出使用同源 HTTP。运行 node orbit/build.mjs、node orbit/test.cjs 和 node orbit/flow.test.cjs 可复核。
-
-### 水流模型
-
-water.js 沿用二维常强度源面元的解析诱导速度，针对通道**内部**重写边界条件。48 对壁面面元和 12 对出入口面元组成 120 个面元。对内法向取内部极限，补充净源强为零的约束。同时求解均匀通流和零平均剪切两组边界输入，将响应保存为 97 × 21 的两组速度场。渲染时按每支的通量和剪切系数进行线性组合，双线性插值取速度，对示踪粒子作二阶中点积分。使用固定 1/60 秒步长，GIF 和网页使用同样的时间基准。
-
-18 支分流分别缩放、镜像同一原型。流出后用带有限涡核的旋涡和弱汇展示卷吸。树干、布置和涡心运动为美术设定。这是基于两个响应模态的准稳态势流近似，分支间没有压力耦合。没有拟合实验数据，也不求解自由液面或完整三维黏性流动。用于可视化，不能据此作定量流量预测。
+原有 orbit/aircraft.html 和 orbit/water.html 由构建脚本生成，直接加载 ../winter/ 的三维作品。旧版平面动画源代码不再参与构建。新作品的资源、操作和数值验证见 [Winter Studies](../winter/README.md)。

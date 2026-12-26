@@ -22,10 +22,12 @@
     const job=active={cancel:false};
     const url=new URL(el('view').href);
     url.searchParams.set('gif','1');
+    const standalone=url.pathname.includes('/winter/');
+    save.download=standalone?(url.pathname.endsWith('water.html')?'Water-Cube.gif':'Flight-Formation.gif'):'Christmas-Orbit.gif';
     const frame=document.createElement('iframe');
     frame.style.cssText='position:fixed;left:-700px;top:0;width:640px;height:640px;pointer-events:none';
     frame.tabIndex=-1;frame.setAttribute('aria-hidden','true');
-    button.textContent='取消导出';status.textContent='正在准备地球影像…';
+    button.textContent='取消导出';status.textContent='正在准备动画…';
     if(!save.hidden){URL.revokeObjectURL(save.href);save.hidden=true}
     try{
       frame.src=url.href;document.body.append(frame);

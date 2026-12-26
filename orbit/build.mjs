@@ -13,13 +13,15 @@ function embed(code){
   return '<script>\n'+code.replace(/<\/script/gi,'<\\/script')+'\n</script>';
 }
 const shared='const images='+JSON.stringify(maps)+',oscar='+JSON.stringify(packed)+',elements='+read('maps/active.json')+';\n'+scripts;
-for(const [edition,file] of [['silver','index'],['aircraft','aircraft'],['water','water']]){
-  const original=edition==='silver';
-  const intro=original?'':read(edition+'.js')+'\n';
-  const effect=load(original?'silver.js':'formation.js').toString('utf8').replace(/\r\n/g,'\n').trimEnd();
-  const flight=read('flight.js').replace('  /* GREETING */',()=>effect);
-  const logic='(()=>{\n"use strict";\nconst edition='+JSON.stringify(edition)+';\n'+shared+'\n'+intro+flight+'\n})();';
-  const html=read('page.html').replace('/* CSS */',()=>read('exhibit.css')).replace('<!-- JS -->',()=>embed(vendor)+'\n'+embed(logic)).replace(/[ \t]+$/gm,'');
-  writeFileSync(new URL(file+'.html',import.meta.url),html+'\n');
-  console.log('Built orbit/'+file+'.html',Math.round(Buffer.byteLength(html)/1024),'KiB');
+// Keep the original planet unchanged. Previously shared aircraft/water URLs
+// load the same standalone scenes as winter/, including file:// previews.
+const effect=load('silver.js').toString('utf8').replace(/\r\n/g,'\n').trimEnd();
+const flight=read('flight.js').replace('  /* GREETING */',()=>effect);
+const logic='(()=>{\n"use strict";\nconst edition="silver";\n'+shared+'\n'+flight+'\n})();';
+const html=read('page.html').replace('/* CSS */',()=>read('exhibit.css')).replace('<!-- JS -->',()=>embed(vendor)+'\n'+embed(logic)).replace(/[ \t]+$/gm,'');
+writeFileSync(new URL('index.html',import.meta.url),html+'\n');
+for(const key of ['aircraft','water']){
+  const alias=read('../winter/'+key+'.html').replace('<head>','<head><base href="../winter/">');
+  writeFileSync(new URL(key+'.html',import.meta.url),alias+'\n');
 }
+console.log('Built orbit/index.html and the two independent card entries');

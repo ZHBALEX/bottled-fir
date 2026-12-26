@@ -63,17 +63,23 @@ for(const site of sites){
   assert.equal(inspect().featuredStop.en,site.en);
   assert.equal(inspect().request.get('to'),'Professor Dong');
 }
-// Changing the artwork must carry the same name, focus and route into the GIF and link.
+// Only the Earth carries locations. Switching back must restore the original route.
 const originalHash=new URL(get('link').value).hash;
 for(const style of ['water','aircraft','silver']){
   get(style).onclick();
   const share=new URL(get('link').value);
   const file=style==='silver'?'':style+'.html';
-  assert.equal(share.pathname,'/bottled-fir/orbit/'+file);
-  assert.equal(share.hash,originalHash);
+  assert.equal(share.pathname,'/bottled-fir/'+(file?'winter/':'orbit/')+file);
+  assert.equal(share.hash,file?'#to=Professor+Dong':originalHash);
+  assert.equal(get('routeBox').hidden,!!file);
   assert.equal(get('view').href,share.href);
   assert(new URL(get('email').href).searchParams.get('body').includes(share.href));
   const html=fs.readFileSync(__dirname+'/'+(file||'index.html'),'utf8');
+  if(file){
+    const standalone=fs.readFileSync(__dirname+'/../winter/'+file,'utf8');
+    assert.equal(html.replace('<base href="../winter/">','').replaceAll('\r',''),standalone.replaceAll('\r',''));
+    assert(!/orbit\/|globe|dayMap|Santa/i.test(standalone));continue;
+  }
   const scripts=[...html.matchAll(/<script>([\s\S]*?)<\/script>/g)];
   assert.equal(scripts.length,2);
   new vm.Script(scripts[1][1]);

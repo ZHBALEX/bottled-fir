@@ -45,21 +45,22 @@ aside{position:sticky;top:12px;align-self:start;min-width:0}
 #editions button[aria-pressed=true]{background:#27251f;color:#ffdfab;border-color:#695538}
 #editions button:hover{color:#fff}
 </style>
-<header><b><em>✦</em> Santa’s Orbit</b><small>2026　/　圣诞贺卡制作台</small></header>
+<header><b><em>✦</em> Winter Studies</b><small>2026　/　圣诞贺卡制作台</small></header>
 <main><section>
 <div class="box">
-<span id="editionLabel">松树动画</span>
+<span id="editionLabel">作品</span>
 <div id="editions" role="group" aria-labelledby="editionLabel">
-  <button id="silver" aria-pressed="true">银白粒子</button>
+  <button id="silver" aria-pressed="true">地球轨道</button>
   <button id="aircraft" aria-pressed="false">飞机编队</button>
-  <button id="water" aria-pressed="false">水流松树</button>
+  <button id="water" aria-pressed="false">水立方</button>
 </div>
 <label for="who">收件人称呼</label><input id="who" maxlength="45" value="Professor Dong" placeholder="留空制作通用贺卡">
-<label for="city">收件人所在城市</label>
+<div id="locationBox"><label for="city">收件人所在城市</label>
 <select id="city"></select><small id="cityHint">选定后，贺卡和 GIF 都会从飞抵这座城市前开始。</small>
-<div class="options"><label><input type="checkbox" checked id="craft">全球卫星</label><button id="reset" class="quiet">恢复默认航线</button></div>
+<div class="options"><label><input type="checkbox" checked id="craft">全球卫星</label><button id="reset" class="quiet">恢复默认航线</button></div></div>
+<small id="gestureHint" hidden></small>
 </div>
-<div class="box">
+<div class="box" id="routeBox">
 <div class="bar"><h2>飞越地点　<span id="count"></span></h2><div><button id="all" class="quiet">全选</button><button id="none" class="quiet">清空选择</button></div></div>
 <small>勾选保留地点，点 ☆ 设为开场高亮，再点一次取消。</small>
 <div id="list"></div>
@@ -78,7 +79,7 @@ aside{position:sticky;top:12px;align-self:start;min-width:0}
 <div class="actions"><button class="primary" id="share">分享贺卡 ↗</button><button id="copy">复制链接</button><a id="email">用邮件发送</a></div>
 <div class="bar" style="margin-bottom:12px"><button class="gold" id="gif">↓ 导出 GIF</button><small id="gifStatus" role="status">6 秒 · 640 × 640 · 循环播放</small><a id="saveGif" hidden download="Christmas-Orbit.gif">保存动图</a></div>
 <input id="link" readonly aria-label="贺卡链接"><div id="note" role="status"></div>
-<small>称呼与坐标随链接分享。发送前请核对预览，不要填写私人住址。</small>
+<small id="privacy">称呼与坐标随链接分享。发送前请核对预览，不要填写私人住址。</small>
 </aside></main>
 <script src="places.js?v=19"></script>
 <script>
@@ -144,9 +145,18 @@ function refresh(){
   el('count').textContent=selected.length+' / '+items.length;
   el('featured').textContent=focus?'✦ '+focus.name:'无指定高亮';
   for(const key of editions)el(key).setAttribute('aria-pressed',String(key===edition));
-  const file=edition==='silver'?'':edition+'.html';
+  const orbit=edition==='silver';
+  el('routeBox').hidden=el('locationBox').hidden=!orbit;
+  el('gestureHint').hidden=orbit;
+  el('gestureHint').textContent='拖动旋转视角，双指或滚轮缩放。'+(edition==='aircraft'?'轻点飞机看单机，再点返回。右上角可展开编队。':'轻点激起水波，点右上角图层按钮看内部剖面。');
+  el('privacy').textContent=orbit?'称呼与坐标随链接分享。发送前请核对预览，不要填写私人住址。':'分享链接会包含上方称呼。';
+  if(!orbit){
+    for(const k of ['keep','pin','focus','craft'])hash.delete(k);
+    el('featured').textContent=edition==='aircraft'?'飞机编队':'水立方';
+  }
+  const file=orbit?'':'../winter/'+edition+'.html';
   const url=new URL('./'+(file||(location.protocol==='file:'?'index.html':'')),location.href);
-  url.search='?v=20';url.hash=hash.toString();
+  url.search='?v=21';url.hash=hash.toString();
   const publicURL=new URL(file+url.search+url.hash,'https://zhbalex.github.io/bottled-fir/orbit/').href;
   el('link').value=publicURL;el('view').href=url.href;
   el('email').href='mailto:?subject='+encodeURIComponent('Merry Christmas'+(name?', '+name:''))+'&body='+encodeURIComponent('✦ Merry Christmas!\n\n'+publicURL);
@@ -188,4 +198,4 @@ el('share').onclick=async()=>{
   catch(e){if(e.name!=='AbortError')await copy()}
 };
 el('who').oninput=refresh;el('craft').onchange=refresh;reset();
-</script><script src="../vendor/gifenc.js"></script><script src="export.js?v=20"></script></html>
+</script><script src="../vendor/gifenc.js"></script><script src="export.js?v=21"></script></html>
