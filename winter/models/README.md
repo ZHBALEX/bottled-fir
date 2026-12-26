@@ -12,4 +12,4 @@
 
 For the animated formation, transforms were baked, proportions stylized, landing gear removed or faired into the airframe, and the twin-tail model symmetrized. The four Mint models retain their original diffuse textures with adjusted material gains. The Tevy mesh uses a new per-vertex finish. The offline geometry conversion used [meshoptimizer](https://github.com/zeux/meshoptimizer) for unpacking or simplification. Its executable code is not bundled.
 
-Each jet occupies a centered bounding box, nominal length or span 1, up +Y, nose −Z. The identifiers and dimensions belong to this illustration. They are not intended as engineering references or exact replicas of specific aircraft.
+Each jet occupies a centered bounding box, nominal length or span 1, up +Y, nose −Z. The cockpit is part of the airframe mesh. Both Jump Jet wingtip rails were moved inward by 0.009 model units to close small gaps at the tips. The identifiers and dimensions belong to this illustration. They are not intended as engineering references or exact replicas of specific aircraft.

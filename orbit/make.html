@@ -156,7 +156,7 @@ function refresh(){
   }
   const file=orbit?'':'../winter/'+edition+'.html';
   const url=new URL('./'+(file||(location.protocol==='file:'?'index.html':'')),location.href);
-  url.search='?v=21';url.hash=hash.toString();
+  url.search=edition==='aircraft'?'?v=22':'?v=21';url.hash=hash.toString();
   const publicURL=new URL(file+url.search+url.hash,'https://zhbalex.github.io/bottled-fir/orbit/').href;
   el('link').value=publicURL;el('view').href=url.href;
   el('email').href='mailto:?subject='+encodeURIComponent('Merry Christmas'+(name?', '+name:''))+'&body='+encodeURIComponent('✦ Merry Christmas!\n\n'+publicURL);

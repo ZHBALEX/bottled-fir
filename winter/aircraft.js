@@ -59,18 +59,13 @@ async function createArtwork({T,scene,renderer,camera,capture}){
         length:[.325,.333,.312,.304,.299][k]*(r===0?1.17:1)});
     }
   }
+  // Each packed airframe includes its own canopy, even in close-up.
   const fleet=models.map((m,i)=>{
     const o=new T.InstancedMesh(m.geometry,m.material,counts[i]);o.frustumCulled=false;
     o.instanceMatrix.setUsage(T.DynamicDrawUsage);
     root.add(o);return o;
   });
-  const hull=new T.Object3D(),aux=new T.Object3D(),m=new T.Matrix4();
-  // Canopy highlights are individually fitted to the five nose profiles.
-  const canopies=[[.044,.014,-.117,.032,.062],[.039,.023,-.244,.053,.108],
-    [.044,.021,-.23,.067,.115],[.043,.02,-.26,.068,.104],[.027,.014,-.184,.057,.051]];
-  const glass=new T.InstancedMesh(new T.SphereGeometry(1,12,9),
-    new T.MeshPhongMaterial({color:0x344255,specular:0xffdaa0,shininess:16}),planes.length);
-  glass.frustumCulled=false;root.add(glass);
+  const hull=new T.Object3D(),aux=new T.Object3D();
   const streaks=new Float32Array(planes.length*2*10*3);
   const trailColors=new Float32Array(streaks.length);
   const ribbons=new T.BufferGeometry();
@@ -152,9 +147,6 @@ async function createArtwork({T,scene,renderer,camera,capture}){
           hull.updateMatrix();
         }
         fleet[k].setMatrixAt(a.index,hull.matrix);
-        const [rx,ry,z,y,rz]=canopies[k];
-        m.makeScale(rx,ry,rz);m.setPosition(0,y,z);m.premultiply(hull.matrix);
-        glass.setMatrixAt(i,m);
         if(focus>=.02)continue;
         const glint=.50+1.02*Math.max(0,Math.cos(4.8*t+a.phase))**10;
         for(const side of [-1,1]){
@@ -180,7 +172,7 @@ async function createArtwork({T,scene,renderer,camera,capture}){
         }
       }
       star.scale.setScalar(1+.065*Math.sin(t*2.7));
-      for(const mesh of [...fleet,glass])mesh.instanceMatrix.needsUpdate=true;
+      for(const mesh of fleet)mesh.instanceMatrix.needsUpdate=true;
       for(const g of [geo,ribbons])for(const a of Object.values(g.attributes))a.needsUpdate=true;
     }
   };

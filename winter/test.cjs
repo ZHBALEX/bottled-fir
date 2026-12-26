@@ -48,3 +48,38 @@ for(const entry of ['water','aircraft']){
   }
 }
 console.log('Independent pages, analytic roll coordinates and exact-time update passed. PILOT mode RMS',rms);
+
+// Exercise the same instancing and picking code as the browser, without a GPU.
+// Every airframe already includes its cockpit. A second instance per plane used
+// to become a detached gold disc when inspecting the Twin Tail from the side.
+async function checkAirframes(){
+  const context=vm.createContext({AbortController,atob});
+  const T=vm.runInContext(read('../vendor/three.js')+'\nTHREE',context);
+  T.TextureLoader.prototype.loadAsync=async()=>new T.Texture();
+  context.addBeacon=()=>new T.Object3D();
+  const create=vm.runInContext(read('models/jets.js')+'\n'+read('aircraft.js')+'\ncreateArtwork',context);
+  const scene=new T.Scene(),camera=new T.PerspectiveCamera(29,1280/752,.04,65);
+  const art=await create({T,scene,camera});
+  camera.position.set(0,Math.sin(art.pitch),Math.cos(art.pitch)).multiplyScalar(art.distance);
+  camera.lookAt(0,0,0);camera.updateMatrixWorld();
+  const fleet=[];
+  scene.traverse(o=>{if(o.isInstancedMesh)fleet.push(o)});
+  assert.equal(fleet.reduce((n,m)=>n+m.count,0),47,'one complete mesh per aircraft');
+  assert.equal(fleet.length,5);
+  const matrix=new T.Matrix4();
+  art.frame(3,0,0,1);
+  for(const jet of fleet){
+    jet.getMatrixAt(0,matrix);
+    const p=new T.Vector3().setFromMatrixPosition(matrix).project(camera);
+    assert(art.tap(p.x,p.y).startsWith(jet.geometry.name));
+    art.frame(3,0,1,1);
+    jet.getMatrixAt(0,matrix);
+    assert(matrix.getMaxScaleOnAxis()>2);
+    assert.equal(art.tap(0,0),'');
+    art.frame(3,0,1,1);
+    jet.getMatrixAt(0,matrix);
+    assert(matrix.getMaxScaleOnAxis()<1);
+  }
+  console.log('47 integrated airframes and five inspection/return transitions passed');
+}
+checkAirframes().catch(e=>{console.error(e.message);process.exitCode=1});
