@@ -29,9 +29,9 @@ g.createCinemaOcean=function(T,scene,renderer,sun,low){
  vec2 edge=smoothstep(vec2(0.),vec2(.13),uv)*smoothstep(vec2(0.),vec2(.13),1.-uv);return mix(b,c,f.y)*edge.x*edge.y;}
  vec2 wake(vec2 p){vec2 q=p-ship.xz;float y=(ship.y-1.9)/4.7,wet=exp(-y*y);
  float aft=max(0.,-q.x-3.);float z=abs(q.y);
- float ridge=exp(-pow((z-.37*aft-2.8)/(1.1+.055*aft),2.))*exp(-aft*.035)*smoothstep(0.,5.,aft);
+ float r0=(z-.37*aft-2.8)/(1.1+.055*aft);float ridge=exp(-r0*r0)*exp(-aft*.035)*smoothstep(0.,5.,aft);
  float phase=1.25*(z-.37*aft)-time*.8;float h=.34*ridge*sin(phase);
- float bow=exp(-pow((q.x-5.)/3.5,2.)-q.y*q.y/12.);
+ float b0=(q.x-5.)/3.5;float bow=exp(-b0*b0-q.y*q.y/12.);
  return wet*vec2(h+(1.-localReady)*.9*bow,.8*ridge+.32*bow);}
  `;
  const noise=`
