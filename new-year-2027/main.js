@@ -70,7 +70,7 @@ function format(t){return '00:'+String(Math.floor(clamp(t,0,DURATION))).padStart
 function setTime(t){clock=clamp(Number(t)||0,0,DURATION);idle=0;dirty=true;ocean.invalidate();}
 function setPlaying(v){playing=!!v;play.textContent=playing?'Ⅱ':'▶';play.setAttribute('aria-label',playing?'Pause':'Play');}
 function begin(){if(scrub)return;scrub=true;resume=playing;setPlaying(false);}
-function end(){if(!scrub)return;scrub=false;setPlaying(resume);}
+function end(){if(!scrub)return;scrub=false;setPlaying(resume);ocean.invalidate();dirty=true;}
 seek.addEventListener('pointerdown',begin);seek.addEventListener('input',()=>{setTime(seek.value);});seek.addEventListener('change',()=>{setTime(seek.value);end();});window.addEventListener('pointerup',end);window.addEventListener('pointercancel',end);window.addEventListener('blur',end);
 play.addEventListener('click',()=>{if(clock>=DURATION&&!playing)setTime(0);setPlaying(!playing);});replay.addEventListener('click',()=>{setTime(0);setPlaying(true);});
 for(const button of doc.querySelectorAll('[data-time]'))button.addEventListener('click',()=>setTime(button.dataset.time));
@@ -95,13 +95,13 @@ function draw(dt){
  ocean.update(clock,w,p,cam,sub);ocean.U.time.value=motion;
  sprayMat.uniforms.clock.value=clock;sprayMat.uniforms.sub.value=sub;sheets(clock,p);
  marine.visible=sub>.02;marineMat.opacity=.32*sub;marine.position.y=.4*Math.sin(clock*.38);shafts.visible=sub>.02;rayMat.uniforms.clock.value=clock;rayMat.uniforms.strength.value=sub;floor.visible=sub>.01;
- ocean.capture(cam,motion,(view,medium)=>{setupMedium(view,medium,w);environment.world.visible=medium<.99;floor.visible=medium>.01;},[spray,curtain,marine,shafts,environment.weather]);
+ if(scrub){ocean.U.captureReady.value=0;}else{ocean.capture(cam,motion,(view,medium)=>{setupMedium(view,medium,w);environment.world.visible=medium<.99;floor.visible=medium>.01;},[spray,curtain,marine,shafts,environment.weather]);}
  environment.world.visible=true;floor.visible=sub>.01;setupMedium(cam,sub,w);
  if(!scrub)seek.value=String(clock);seek.style.setProperty('--progress',(100*clock/DURATION).toFixed(2)+'%');elapsed.textContent=format(clock);
  phase.textContent=clock<8?'01 / ABYSS':clock<15?'02 / STORM LAUNCH':clock<25?'03 / SURFACE SKIM':clock<40?'04 / SKY ASCENT':'05 / NEW HORIZON';
  greeting.classList.toggle('show',clock>=40);renderer.render(scene,cam);dirty=false;
 }
-function loop(now){requestAnimationFrame(loop);const dt=last===null?0:Math.min(.055,Math.max(0,(now-last)/1000));last=now;if(playing||scrub||dirty)draw(dt);}
+function loop(now){requestAnimationFrame(loop);const dt=last===null?0:Math.min(.20,Math.max(0,(now-last)/1000));last=now;if(playing||scrub||dirty)draw(dt);}
 window.addEventListener('resize',()=>{cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();renderer.setPixelRatio(Math.min(devicePixelRatio||1,innerWidth<750?1.25:1.6));renderer.setSize(innerWidth,innerHeight);sprayMat.uniforms.ratio.value=renderer.getPixelRatio();ocean.resize(innerWidth,innerHeight);dirty=true;});
 renderer.domElement.addEventListener('webglcontextlost',e=>{e.preventDefault();setPlaying(false);loading.hidden=false;loading.textContent='Graphics context lost. Reload to restart.';});
 setPlaying(true);draw(0);loading.hidden=true;requestAnimationFrame(loop);
