@@ -42,6 +42,18 @@ global.createER3=function(T){
    for(let j=0;j<7;j++){let x=-9.8+j*2.5;patch(x,x+.28,th(-.58),th(-.48),.045,j%3===0?cream:blue3);}
    const panelPaths=[];for(let j=0;j<6;j++){let x=-11+j*2.45;panelPaths.push([P(x,th(-.12),.04),P(x+.85,th(-.12),.04),P(x+.85,th(-.26),.04),P(x,th(-.26),.04),P(x,th(-.12),.04)]);}lines(ship,panelPaths);
  }
+ // Heavy structural bands subdivide the pressure shell, following the
+ // original sketch's overlapping shells rather than a single painted tube.
+ for(const x of [-11.3,-5.1,2.25,6.8,10.35]){
+   for(const side of [1,-1]){const th=t=>side===1?t:Math.PI-t;
+     // Segment bands stay out of the main windows, but wrap over shoulders and keel.
+     patch(x,x+.24,th(.92),th(1.45),.052,x===10.35?yellow2:blue3);
+     patch(x,x+.20,th(-.84),th(-.37),.052,red2);
+     patch(x,x+.10,th(-.34),th(.05),.036,blue3);
+   }
+ }
+ const lettering=[[[0,0],[0,1],[.75,1]],[[0,.5],[.56,.5]],[[0,0],[.75,0]],[[1.05,0],[1.05,1],[1.72,1],[1.82,.7],[1.72,.5],[1.05,.5]],[[1.42,.5],[1.85,0]],[[2.05,.5],[2.48,.5]],[[2.7,1],[3.35,1],[3.44,.78],[3.18,.5],[3.43,.28],[3.35,0],[2.7,0]],[[2.84,.5],[3.18,.5]]];
+ for(const side of [1,-1]){const th=t=>side===1?t:Math.PI-t;const paths=lettering.map(line=>line.map(([x,y])=>P(10.62+x*.7,th(.03+y*.23),.062)));lines(ship,paths,0x22394a,1);}
  // Raised command deck, faired into dorsal shoulders, flush wraparound bridge glazing.
  const upper=[[-12.4,.12,3.1,2.9,3],[-11,1.6,4.25,3.0,3.5],[-8.5,2.45,5.25,3.3,4.0],[-4.7,2.55,5.2,3.2,4.0],[-1.3,1.65,4.25,2.8,3.45],[1.1,.06,2.9,2.7,2.8]];
  gridSurface(ship,(u,v)=>P(-12.4+13.5*u,v*Math.PI*2,0,upper),54,48,[blue,yellow,blue2],(u,v)=>Math.sin(v*Math.PI*2)>.58?1:u>.75?2:0);
@@ -51,9 +63,16 @@ global.createER3=function(T){
  function W(u,v,side,off=0){let [le,te,h]=interp(u*14.45,spans),a=v*Math.PI*2,xx=(le+te)*.5+(le-te)*.5*Math.cos(a);return [xx,(h+off)*Math.sin(a)+.12*Math.sin(u*2.3),side*u*14.45];}
  for(const side of [1,-1]){
    const w=new T.Group();w.position.set(-1,-.65,side*3.25);ship.add(w);wings.push({group:w,side});
-   gridSurface(w,(u,v)=>W(u,v,side),64,64,[yellow,yellow2,blue,blue3],(u,v)=>Math.sin(v*Math.PI*2)<-.10?2:u>.83||u<.11?1:Math.cos(v*Math.PI*2)<-.87?3:0,side>0);
+   gridSurface(w,(u,v)=>W(u,v,side),64,64,[yellow,yellow2,blue,blue3],(u,v)=>Math.sin(v*Math.PI*2)<-.10?2:u<.19?2:(u>.82&&u<.91)?3:u>.91||((u>.42&&u<.48)&&(v>.06&&v<.38))?1:Math.cos(v*Math.PI*2)<-.87?3:0,side>0);
    const paths=[];for(const u of [.14,.33,.52,.72,.89]){let p=[];for(let j=0;j<=64;j++)p.push(W(u,j/64,side,.025));paths.push(p);}
    for(const a of [.09,.22,.36,.45,.62,.82]){let p=[];for(let i=0;i<=42;i++)p.push(W(i/42,a,side,.025));paths.push(p);}lines(w,paths,0x806b3a,.69);
+   const wingPanel=(u0,u1,v0,v1,m)=>gridSurface(w,(u,v)=>W(u0+(u1-u0)*u,v0+(v1-v0)*v,side,.038),8,6,[m],null,side>0);
+   // Embedded service louvers, wingtip colored band and access covers.
+   wingPanel(.71,.83,.12,.34,blue2);wingPanel(.73,.81,.16,.31,blue3);
+   for(let i=0;i<6;i++)wingPanel(.738+i*.011,.742+i*.011,.17,.30,steel);
+   wingPanel(.90,.94,.06,.44,red);wingPanel(.90,.94,.56,.94,red);
+   for(let i=0;i<3;i++){let u=.24+i*.145;wingPanel(u,u+.032,.18,.30,blue3);wingPanel(u+.005,u+.027,.19,.29,yellow2);}
+   const rivetLines=[];for(let q=0;q<7;q++){let u=.19+q*.10;for(let j=0;j<6;j++){let v=.07+j*.07;rivetLines.push([W(u,v,side,.045),W(u+.004,v+.003,side,.045)]);}}lines(w,rivetLines,0x695b3d,.8);
    // Aileron and yellow outer wing-tip marking.
    const flap=new T.Group();flap.position.set(-10,.08,side*7.5);w.add(flap);let f=box(flap,blue3,-1.2,0,side*1.8,2.3,.18,5.1);f.rotation.y=side*.08;gates.push({group:flap,kind:'flap',side});
    // Exposed twin core nacelles sit at the aft wing roots, not under the tips.
@@ -62,6 +81,11 @@ global.createER3=function(T){
      const profile=[[-3.6,.45],[-3.35,r*.88],[-2.8,r],[-1.9,r*1.01],[-1.6,r*.94],[-.7,r*.92],[0,r*1.02],[1.7,r*.99],[2.3,r*.82],[2.65,r*.7]];
      const pts=profile.map(q=>new T.Vector2(q[1],q[0]));const nac=mesh(new T.LatheGeometry(pts,48),blue3,core);nac.rotation.z=-Math.PI/2;
      for(const xx of [-3.15,-2.67,-1.7,-.72,.15,1.75,2.36])ring(core,xx===-1.7||xx===.15?red:steel,xx,0,0,r*(xx===2.36?.77:.96),.075);
+     cyl(core,red,-2.23,0,0,r*1.018,r*1.018,.46);
+     cyl(core,steel,-1.36,0,0,r*.985,r*.985,.16);
+     cyl(core,navy,-.44,0,0,r*.955,r*.955,.50);
+     for(let q=0;q<12;q++){const a=q*Math.PI/6;let rib=box(core,steel,-.43,Math.cos(a)*r*.96,Math.sin(a)*r*.96,.48,.095,.14);rib.rotation.x=a;}
+     cyl(core,cream,.28,0,0,r*1.036,r*1.036,.35);
      cyl(core,rubber,-3.28,0,0,r*.73,r*.73,.11);ring(core,steel,-3.41,0,0,r*.80,.08);
      const glow=new T.MeshStandardMaterial({color:0x64cde8,emissive:0x318ba8,emissiveIntensity:1.2});const inner=cyl(core,glow,-3.39,0,0,r*.50,r*.50,.05);glows.push(glow);
      const rotor=new T.Group();rotor.position.x=-3.48;core.add(rotor);rotors.push(rotor);
@@ -71,7 +95,10 @@ global.createER3=function(T){
      const gate=new T.Group();gate.position.set(2.59,r*.52,0);core.add(gate);let door=box(gate,blue,0,-r*.22,0,.15,r*.7,r*1.12);gates.push({group:gate,kind:'intake',side});
      for(let j=0;j<6;j++){let a=j*Math.PI/3;pipe(core,steel,[[-2.5,Math.cos(a)*r*.91,Math.sin(a)*r*.91],[-1.1,Math.cos(a)*r*1.08,Math.sin(a)*r*1.08],[.5,Math.cos(a)*r*.94,Math.sin(a)*r*.94]],.045);}
    }
-   engine(-10.1,1.5,side*2.4,1.23);
+   engine(-10.5,3.05,side*1.9,1.37);
+   // Engine attachment rails and exposed heat exchangers.
+   for(let j=0;j<2;j++){let z=side*(1.45+j*.95);pipe(w,steel,[[-7.9,1.1,z],[-8.8,2.0,z],[-10.2,2.3,z]],.13);}
+   for(let j=0;j<7;j++)box(w,steel,-9.8+j*.24,2.08,side*3.05,.13,.12,.58);
    // Red lower waterjet pod, visibly separate inlet and duct.
    const pod=new T.Group();pod.position.set(-7.6,-3.05,side*2.05);ship.add(pod);
    sphere(pod,red,0,0,0,5.2,1.05,1.25);cyl(pod,navy,-4.25,0,0,.85,.83,1.5);ring(pod,steel,-5.01,0,0,.74,.09);cyl(pod,rubber,-5.04,0,0,.61,.61,.08);
@@ -83,6 +110,12 @@ global.createER3=function(T){
  const sh=new T.Shape();sh.moveTo(-14,2.3);sh.lineTo(-14.1,7.4);sh.quadraticCurveTo(-13.6,7.6,-13,7.1);sh.lineTo(-7,3.2);sh.lineTo(-6.2,2.8);sh.closePath();const tail=mesh(new T.ExtrudeGeometry(sh,{depth:.22,bevelEnabled:true,bevelSegments:2,bevelSize:.14,bevelThickness:.1}),red);tail.position.z=-.11;
  lines(ship,[[[-13.5,3.3,.25],[-13.5,6.8,.25],[-8.2,3.3,.25]],[[-13.5,3.3,-.25],[-13.5,6.8,-.25],[-8.2,3.3,-.25]]],0x773e35);
  // Communication masts / small rooftop structures.
+ for(const side of [1,-1]){
+ const tailRibs=[];for(let k=0;k<3;k++)tailRibs.push([[-13.6+k*.24,3.5,side*.235],[-13.6+k*.24,6.5-k*.2,side*.235]]);
+ tailRibs.push([[-13.55,4.4,side*.245],[-10.7,4.4,side*.245]]);
+ lines(ship,tailRibs,0x723b32,.85);
+ for(let k=0;k<3;k++)box(ship,cream,-12.8+k*.39,5.15-k*.24,side*.235,.28,.07,.045);
+ }
  for(let i=0;i<3;i++){const x=-9+i*2.1;let a=sphere(ship,cream,x,5.2,0,.42,.22,.42);let p=mesh(new T.CylinderGeometry(.032,.055,1.05,8),steel);p.position.set(x,5.75,0);box(ship,steel,x,6.1,0,.06,.06,.6);}
  // Compact geometry metadata and animation. No weapons; civilian transport.
  ship.userData.animate=function(t,air,deploy){for(const q of wings)q.group.rotation.x=-q.side*(1-deploy)*.39;for(const r of rotors)r.rotation.x=t*(5+air*17);for(const q of gates){if(q.kind==='intake')q.group.rotation.z=-air*1.1;else q.group.rotation.z=.055*Math.sin(t*1.3)*air;}for(let i=0;i<glows.length;i++){let isWater=i%2===1;glows[i].emissiveIntensity=isWater?.15+(1-air)*1.1:.12+air*1.65;glows[i].emissive.setHex(isWater?0x32aac2:0xffb765);}};
