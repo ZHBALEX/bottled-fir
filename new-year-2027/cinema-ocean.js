@@ -16,12 +16,11 @@ g.createCinemaOcean=function(T,scene,renderer,sun,low){
  uniform float time,storm,localReady;uniform sampler2D local;uniform vec3 ship;
  // Finite depth is modeled only inside the local patch. Deep-water
  // components satisfy omega^2 = g k, with a directional spectrum.
- vec3 sea(vec2 p){vec3 s=vec3(0.);for(int i=0;i<12;i++){
-   float f=float(i),k=.105*pow(1.37,f);
-   float angle=.60*sin(f*2.4)+.16*f;vec2 d=vec2(cos(angle),sin(angle));
-   float a=.52*pow(.76,f)*(1.+1.05*storm),phase=k*dot(d,p)-sqrt(9.81*k)*time+f*1.713;
-   s+=vec3(a*sin(phase),a*k*cos(phase)*d);
- }return s;}
+ // Directional choppy wave superposition with capillary-gravity dispersion.
+ vec3 sea(vec2 p,out vec2 displacement,out float jac){vec3 s=vec3(0.);displacement=vec2(0.);mat2 J=mat2(1.);
+ for(int i=0;i<24;i++){float f=float(i),k=.095*pow(1.19,f);float angle=.95*sin(f*2.399)+.20*cos(f*.73);vec2 d=vec2(cos(angle),sin(angle));float a=.38*pow(.86,f)*(1.+1.05*storm);float phase=k*dot(d,p)-sqrt(9.81*k+.000074*k*k*k)*time+f*2.399;float q=.70;
+ s+=vec3(a*sin(phase),a*k*cos(phase)*d);displacement+=q*a*cos(phase)*d;J-=q*a*k*sin(phase)*mat2(d.x*d.x,d.x*d.y,d.x*d.y,d.y*d.y);
+ }jac=determinant(J);return s;}
  vec2 fieldAt(vec2 p){vec2 uv=p/vec2(64.,48.)+.5;if(any(lessThan(uv,vec2(0.)))||any(greaterThan(uv,vec2(1.))))return vec2(0.);
  vec2 xy=clamp(uv*vec2(128.,96.),vec2(0.),vec2(127.999,95.999)),a=floor(xy),f=fract(xy),sz=vec2(129.,97.);
  vec2 b=mix(texture2D(local,(a+vec2(.5,.5))/sz).rg,texture2D(local,(a+vec2(1.5,.5))/sz).rg,f.x);
@@ -41,10 +40,10 @@ g.createCinemaOcean=function(T,scene,renderer,sun,low){
  `;
  const mat=new T.ShaderMaterial({uniforms:U,side:T.DoubleSide,vertexShader:wave+`
  uniform mat4 reflectMatrix,refractMatrix;varying vec3 p,n0;varying float foam0;varying vec4 rPos,tPos;
- void main(){p=position;vec3 w=sea(p.xz);vec2 f=fieldAt(p.xz)*localReady+ wake(p.xz);p.y=w.x+f.x;
+ void main(){p=position;vec2 chop;float jac;vec3 w=sea(p.xz,chop,jac);vec2 f=fieldAt(p.xz)*localReady+ wake(p.xz);p.y=w.x+f.x;p.xz+=chop;
  float dx=(fieldAt(p.xz+vec2(.5,0.)).x-fieldAt(p.xz-vec2(.5,0.)).x)*localReady;
  float dz=(fieldAt(p.xz+vec2(0.,.5)).x-fieldAt(p.xz-vec2(0.,.5)).x)*localReady;
- n0=normalize(vec3(-w.y-dx,1.,-w.z-dz));foam0=f.y;rPos=reflectMatrix*vec4(p,1.);tPos=refractMatrix*vec4(p,1.);gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);}
+ n0=normalize(vec3(-w.y-dx,1.,-w.z-dz));foam0=f.y+.65*(1.-smoothstep(.28,.78,jac));rPos=reflectMatrix*vec4(p,1.);tPos=refractMatrix*vec4(p,1.);gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);}
  `,fragmentShader:noise+`
  uniform float time,storm,dawn,sub,flash,captureReady;uniform vec3 uSun;uniform vec3 ship;
  uniform sampler2D reflection,refraction,refractionDepth;uniform vec2 nearFar;
@@ -62,8 +61,7 @@ g.createCinemaOcean=function(T,scene,renderer,sun,low){
   float distance=length(cameraPosition-p),detail=1./(1.+distance*.016);
   n=normalize(n+vec3(a*.125+c*.045,0.,b*.13+d*.045)*detail*(.80+storm*.6));
   bool below=cameraPosition.y<0.;if(below)n=-n;
-  float nv=max(dot(n,v),.001),f0=.02037,f=f0+(1.-f0)*pow(1.-nv,5.);
-  if(below){float sin2=max(0.,1.-nv*nv)*1.333*1.333;f=mix(f,1.,smoothstep(.92,1.005,sin2));}
+  float nv=clamp(dot(n,v),.001,1.);float eta=below?1.333:1./1.333;float sin2=eta*eta*(1.-nv*nv);float ct=sqrt(max(0.,1.-sin2));float rs=(eta*nv-ct)/max(.0001,eta*nv+ct);float rp=(nv-eta*ct)/max(.0001,nv+eta*ct);float f=sin2>=1.?1.:.5*(rs*rs+rp*rp);
   vec3 r=reflect(-v,n);
   vec2 ur=rPos.xy/max(rPos.w,.001)*.5+.5,ut=tPos.xy/max(tPos.w,.001)*.5+.5;
   vec3 vn=mat3(viewMatrix)*n;
@@ -82,7 +80,7 @@ g.createCinemaOcean=function(T,scene,renderer,sun,low){
   vec3 L=normalize(uSun),H=normalize(v+L);float nl=max(0.,dot(n,L)),nh=max(0.,dot(n,H));float rough=.095+.11*storm,rr=rough*rough,rr2=rr*rr;float denom=nh*nh*(rr2-1.)+1.;
   float D=rr2/max(3.14159*denom*denom,.00002);
   float glint=min(2.6,D*.018*nl)*(.15+.85*dawn)*(1.-sub);
-  vec3 color=mix(water,re,f)+vec3(1.,.74,.40)*glint;
+  float forward=pow(max(0.,dot(-v,L)),5.);float crest=smoothstep(.1,1.5,p.y);vec3 scatter=vec3(.025,.20,.16)*crest*forward*(.25+.75*dawn)*(1.-f);vec3 color=mix(water,re,f)+vec3(1.,.74,.40)*glint+scatter;
   float slope=1.-abs(n.y);
   float filaments=fbm(q*vec2(1.2,3.9)+vec2(t*.35,-t*.13));
   float fine=fbm(q*vec2(6.,10.)+vec2(t*.3,-t*.22));
