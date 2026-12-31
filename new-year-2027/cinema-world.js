@@ -24,7 +24,7 @@ g.createVoyageWorld=function(T,scene){
  cyl(tower,metal,0,8.25,0,1.55,1.55,.28,24);cyl(tower,glow,0,9.1,0,.92,.92,1.45,20);cyl(tower,red,0,10.2,0,.08,1.55,1.15,24);
  for(let i=0;i<8;i++){let a=i*Math.PI/4;cyl(tower,metal,.96*Math.cos(a),9.1,.96*Math.sin(a),.045,.045,1.5,6);}
  const beamRoot=new T.Group();beamRoot.position.set(0,9.1,0);tower.add(beamRoot);
- const beamG=new T.CylinderGeometry(.1,9.5,105,32,1,true).rotateZ(-Math.PI/2).translate(52.5,0,0);
+ const beamG=new T.CylinderGeometry(9.5,.1,105,32,1,true).rotateZ(-Math.PI/2).translate(52.5,0,0);
  const beamM=new T.ShaderMaterial({transparent:true,depthWrite:false,side:T.DoubleSide,blending:T.AdditiveBlending,uniforms:{strength:{value:.7}},vertexShader:'varying vec2 v;void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:'varying vec2 v;uniform float strength;void main(){float a=sin(v.x*3.14159);gl_FragColor=vec4(1.,.84,.53,strength*.032*max(0.,a)*(1.-v.y*.65));}'});
  mesh(beamRoot,beamG,beamM,0,0,0);
  // Harbor deck and silhouette cranes below the city.
@@ -43,8 +43,10 @@ g.createVoyageWorld=function(T,scene){
    cyl(city,metal,cx,cy+6,cz,.8,1.2,12,12);cyl(city,ivory,cx,cy+12.6,cz,.3,.65,1.5,10);
    cyl(city,yellow,cx,cy+12.4,cz,2.3,2.3,.28,24);
  }
- batch(world,new T.BoxGeometry(1,1,1),ivory,buildings);
- batch(world,new T.BoxGeometry(1,1,1),glow,windows);
+ batch(coast,new T.BoxGeometry(1,1,1),ivory,buildings.filter(a=>a[1]<30));
+ batch(coast,new T.BoxGeometry(1,1,1),glow,windows.filter(a=>a[1]<30));
+ batch(city,new T.BoxGeometry(1,1,1),ivory,buildings.filter(a=>a[1]>=30));
+ batch(city,new T.BoxGeometry(1,1,1),glow,windows.filter(a=>a[1]>=30));
  batch(city,new T.BoxGeometry(1,1,1),metal,trunks);
  batch(city,new T.IcosahedronGeometry(1,1),green,trees.filter((_,i)=>i%3!==0));
  batch(city,new T.IcosahedronGeometry(1,1),green2,trees.filter((_,i)=>i%3===0));
@@ -56,7 +58,7 @@ g.createVoyageWorld=function(T,scene){
  const count=1100,arr=new Float32Array(count*6),seeds=Array.from({length:count},()=>[rand(),rand(),rand(),rand()]);const rg=new T.BufferGeometry();rg.setAttribute('position',new T.BufferAttribute(arr,3));const rm=new T.LineBasicMaterial({color:0xa9c5d8,transparent:true,opacity:0,depthWrite:false});const rain=new T.LineSegments(rg,rm);rain.frustumCulled=false;weather.add(rain);
  const lightningG=new T.BufferGeometry(),bolt=[];let x=-54,y=62,z=-98;for(let i=0;i<12;i++){let xx=x+(rand()-.5)*8,yy=y-4.3;bolt.push(x,y,z,xx,yy,z);x=xx;y=yy;}lightningG.setAttribute('position',new T.Float32BufferAttribute(bolt,3));const lm=new T.LineBasicMaterial({color:0xd3eaff,transparent:true,opacity:0,depthWrite:false});const lightning=new T.LineSegments(lightningG,lm);weather.add(lightning);
  function update(t,cam,sub,w){
-   coast.visible=sub<.99;city.visible=sub<.99&&t>22;beamRoot.rotation.y=t*.24;beamM.uniforms.strength.value=(1-w.dawn)*.9*(1-sub);glow.emissiveIntensity=1.8-.7*w.dawn;
+   coast.visible=sub<.99;city.visible=sub<.99;beamRoot.rotation.y=t*.24;beamM.uniforms.strength.value=(1-w.dawn)*.9*(1-sub);glow.emissiveIntensity=1.8-.7*w.dawn;
    airships.forEach((a,i)=>{a.position.set(48+i*31+t*(.18+i*.06),46+i*7+Math.sin(t*.3+i),-78-i*19);a.rotation.y=.12*Math.sin(t*.11+i);});
    rain.visible=w.storm*(1-sub)>.015;rm.opacity=w.storm*(1-sub)*.32;
    if(rain.visible){for(let i=0;i<count;i++){const q=seeds[i],k=i*6,fx=((q[0]+t*.18)%1-.5)*58,fz=(q[1]-.5)*54,fy=((q[2]-t*.55+Math.ceil(t*.55))%1-.5)*34,px=cam.position.x+fx,py=cam.position.y+fy,pz=cam.position.z+fz;arr.set([px,py,pz,px-1.0-q[3]*.9,py-1.7-q[3]*1.5,pz+.28],k);}rg.attributes.position.needsUpdate=true;}
