@@ -133,6 +133,21 @@ global.createER3=function(T){
    scan(root);for(const o of remove){o.removeFromParent();o.geometry.dispose();}
    for(const [m,d] of byMat){const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(d.pos,3));g.setAttribute('normal',new T.Float32BufferAttribute(d.norm,3));g.setIndex(d.ids);g.computeBoundingSphere();mesh(g,m,root);}
  }
+ // Baked, asset-free paint aging: low-frequency tonal variation, fine
+ // speckle, and darker lower-hull deposits. All moving parts retain their
+ // local coordinates and every merged material receives its color attribute.
+ const painted=new Set([blue,blue2,blue3,yellow,yellow2,red,red2,cream,steel]);
+ ship.updateMatrixWorld(true);
+ const rootInv=ship.matrixWorld.clone().invert(),q=new T.Vector3();
+ ship.traverse(o=>{if(!o.isMesh)return;const g=o.geometry,a=g.attributes.position,m=o.material,c=new Float32Array(a.count*3),mat=rootInv.clone().multiply(o.matrixWorld),wear=painted.has(m);
+   for(let i=0;i<a.count;i++){q.fromBufferAttribute(a,i).applyMatrix4(mat);let x=q.x,y=q.y,z=q.z,k=i*3;
+   let grain=Math.sin(x*43.17+y*57.23+z*31.11)*Math.sin(x*79.3-y*19.7+z*65.9);
+   let broad=Math.sin(x*.48+Math.sin(z*.83)*1.7)*Math.cos(z*.62+y*.74);
+   let deposits=Math.max(0,Math.min(1,(-y-1.0)/4.0));
+   let tone=wear?Math.max(.74,Math.min(1.08,.975+.055*broad+.023*grain-.09*deposits)):1;
+   c[k]=tone;c[k+1]=tone*(wear?1-.024*deposits:1);c[k+2]=tone*(wear?1-.04*deposits:1);}
+   g.setAttribute('color',new T.BufferAttribute(c,3));m.vertexColors=true;m.needsUpdate=true;
+ });
  return ship;
 };
 })(globalThis);
