@@ -64,6 +64,6 @@ g.createVoyageWorld=function(T,scene){
    if(rain.visible){for(let i=0;i<count;i++){const q=seeds[i],k=i*6,fx=((q[0]+t*.18)%1-.5)*58,fz=(q[1]-.5)*54,fy=((q[2]-t*.55+Math.ceil(t*.55))%1-.5)*34,px=cam.position.x+fx,py=cam.position.y+fy,pz=cam.position.z+fz;arr.set([px,py,pz,px-1.0-q[3]*.9,py-1.7-q[3]*1.5,pz+.28],k);}rg.attributes.position.needsUpdate=true;}
    lightning.visible=w.flash>.025&&sub<.5;lm.opacity=Math.min(1,w.flash);
  }
- return {world,weather,update,stats:{rocks:rocks.length+small.length,buildings:buildings.length,windows:windows.length,trees:trees.length}};
+ return {world,weather,update,setMedium(sub){coast.visible=sub<.99;city.visible=sub<.99;},stats:{rocks:rocks.length+small.length,buildings:buildings.length,windows:windows.length,trees:trees.length}};
 };
 })(globalThis);
