@@ -1,3 +1,9 @@
+# Celebrations · 节日作品库
+
+**[2027 新年 · Voyage](https://zhbalex.github.io/bottled-fir/new-year-2027/)** · [全部节日作品](https://zhbalex.github.io/bottled-fir/celebrations/)
+
+新年场景共享 `vendor/three.js`，无需重复下载引擎。局部自由液面采用线性有限差分波动模型，远场采用色散波叠加，飞溅采用弹道粒子；不是完整两相流 CFD。原有圣诞场景及链接保留。
+
 **[2026 圣诞贺卡 · Santa’s Orbit](https://zhbalex.github.io/bottled-fir/orbit/)** · [独立网页](orbit/index.html) · [制作说明](orbit/README.md)
 
 # Christmas Jelly · 瓶中圣诞树
