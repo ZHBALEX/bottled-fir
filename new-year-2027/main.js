@@ -2,45 +2,38 @@
 const T=THREE, scene=new T.Scene(), camera=new T.PerspectiveCamera(48,innerWidth/innerHeight,.1,1800), renderer=new T.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,1.6));renderer.setSize(innerWidth,innerHeight);renderer.toneMapping=T.ACESFilmicToneMapping;document.body.prepend(renderer.domElement);
 const sun=new T.Vector3(-.5,.24,-.8).normalize();scene.add(new T.HemisphereLight(0xc8e9ff,0x345064,2.2));const light=new T.DirectionalLight(0xffdfad,3);light.position.copy(sun).multiplyScalar(100);scene.add(light);
 const sky=new T.Mesh(new T.SphereGeometry(850,48,32),new T.ShaderMaterial({side:T.BackSide,depthWrite:false,uniforms:{sun:{value:sun}},vertexShader:'varying vec3 d;void main(){d=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:'varying vec3 d;uniform vec3 sun;void main(){vec3 n=normalize(d);float h=max(n.y,0.);vec3 c=mix(vec3(.94,.72,.49),vec3(.12,.39,.66),pow(h,.45));float s=max(dot(n,sun),0.);c+=vec3(1.,.7,.3)*(pow(s,20.)*.35+pow(s,1500.)*4.);gl_FragColor=vec4(c,1.);}'}));scene.add(sky);
-const ship=new T.Group();scene.add(ship);const metal=new T.MeshStandardMaterial({color:0xd8e2e3,metalness:.45,roughness:.42}),dark=new T.MeshStandardMaterial({color:0x233a4c,metalness:.6,roughness:.4}),red=new T.MeshStandardMaterial({color:0xb74835}),glass=new T.MeshStandardMaterial({color:0x13394b,emissive:0x328eae,emissiveIntensity:.5}),warm=new T.MeshStandardMaterial({color:0xffd39a,emissive:0xffa64c,emissiveIntensity:1.8});
-function mesh(g,m,p,x=0,y=0,z=0){const o=new T.Mesh(g,m);o.position.set(x,y,z);p.add(o);return o}function ell(p,m,x,y,z,a,b,c){const o=mesh(new T.SphereGeometry(1,32,20),m,p,x,y,z);o.scale.set(a,b,c);return o}function box(p,m,x,y,z,a,b,c){return mesh(new T.BoxGeometry(a,b,c),m,p,x,y,z)}
-ell(ship,metal,0,0,0,15,3.1,4.1);ell(ship,dark,-.8,-1.5,0,13.5,1.8,3.7);ell(ship,metal,1,2.1,0,10,2,3);ell(ship,glass,7,2.7,0,4.4,1.15,2.7);ell(ship,metal,-2,4,0,5,.65,1.8);
-for(let side of [-1,1]){for(let i=0;i<25;i++){let x=-10+i*.78;let z=side*3.9*Math.sqrt(1-(x/15)**2);box(ship,warm,x,.6,z,.39,.48,.14);if(i>3&&i<21)box(ship,glass,x,2.45,side*2.65*Math.sqrt(1-((x-1)/10)**2),.46,.38,.13);}for(let i=0;i<12;i++)box(ship,dark,-9+i*1.5,-.8,side*3.75*Math.sqrt(1-((-9+i*1.5)/15)**2),.045,.65,.1);}
-const wings=[],fans=[];for(let s of [-1,1]){let w=new T.Group();w.position.set(-1,0,s*2.5);ship.add(w);wings.push(w);const shape=new T.Shape();shape.moveTo(8,0);shape.lineTo(-8,0);shape.lineTo(-13,s*15);shape.lineTo(-9,s*16);shape.closePath();const wing=mesh(new T.ExtrudeGeometry(shape,{depth:.45,bevelEnabled:true,bevelSize:.15,bevelThickness:.12,bevelSegments:1}),metal,w);wing.rotation.x=-Math.PI/2;
-for(let j=0;j<3;j++){let z=s*(3+j*3.5),x=-5-j*1.6;ell(w,metal,x,.4,z,3.3,1.05,1.05);let ring=mesh(new T.TorusGeometry(.85,.16,10,28),dark,w,x-3,.4,z);ring.rotation.y=Math.PI/2;let f=new T.Group();f.position.set(x-3.15,.4,z);w.add(f);fans.push(f);for(let k=0;k<5;k++){let b=box(f,dark,0,0,0,.13,1.45,.15);b.rotation.x=k*Math.PI/5;}}box(w,red,-9,.55,s*11,3,.06,1.2);}
-for(let s of [-1,1]){ell(ship,dark,-12,.2,s*2.1,3,1.2,1.2);mesh(new T.CylinderGeometry(.1,.16,3,12),metal,ship,-5,4.5,s*.8);}
-// Layered industrial details, observation decks and tail assembly.
-const ivory=new T.MeshStandardMaterial({color:0xf0eee1,metalness:.25,roughness:.52}),trim=new T.MeshStandardMaterial({color:0x8195a0,metalness:.4,roughness:.48});
+// ER-3 civilian transmedium carrier, original sketch-derived geometry.
+const ship=new T.Group();scene.add(ship);
+const mat=(color,metalness=.25,roughness=.48)=>new T.MeshStandardMaterial({color,metalness,roughness});
+const blue=mat(0x438eb9),yellow=mat(0xe7bb43),red=mat(0xb84c43),dark=mat(0x24343c,.65),steel=mat(0x85949a,.65),glass=mat(0x173b4e,.45,.2),warm=new T.MeshStandardMaterial({color:0xffc16c,emissive:0xffa34b,emissiveIntensity:1.4}),ink=mat(0x253945);
+function mesh(g,m,p,x=0,y=0,z=0){const o=new T.Mesh(g,m);o.position.set(x,y,z);p.add(o);return o}
+function ell(p,m,x,y,z,a,b,c){const o=mesh(new T.SphereGeometry(1,32,20),m,p,x,y,z);o.scale.set(a,b,c);return o}
+function box(p,m,x,y,z,a,b,c){return mesh(new T.BoxGeometry(a,b,c),m,p,x,y,z)}
+function tube(p,m,points,r=.055){return mesh(new T.TubeGeometry(new T.CatmullRomCurve3(points.map(q=>new T.Vector3(...q))),24,r,6,false),m,p)}
+const stations=[[-15,.4,.5,0],[-13,2.8,2.4,0],[-9,4.5,3.7,.3],[-4,5.2,4.2,.3],[2,4.9,3.7,0],[7,3.6,2.65,-.1],[11,2.3,1.7,-.3],[14,1.15,.85,-.4],[16,.04,.04,-.5]];
+function section(x){let j=0;while(j<stations.length-2&&x>stations[j+1][0])j++;let a=stations[j],b=stations[j+1],u=T.MathUtils.clamp((x-a[0])/(b[0]-a[0]),0,1);u=u*u*(3-2*u);return [T.MathUtils.lerp(a[1],b[1],u),T.MathUtils.lerp(a[2],b[2],u),T.MathUtils.lerp(a[3],b[3],u)]}
+function point(x,t){let [w,h,c]=section(x);return [x,c+h*Math.sin(t),w*Math.cos(t)]}
+const verts=[],ids=[],g=new T.BufferGeometry(),R=80,S=100;for(let i=0;i<=S;i++){let x=-15+31*i/S;for(let j=0;j<=R;j++)verts.push(...point(x,j/R*Math.PI*2));}
+for(let i=0;i<S;i++)for(let j=0;j<R;j++){let n=i*(R+1)+j,k=ids.length;ids.push(n,n+R+1,n+1,n+1,n+R+1,n+R+2);let x=-15+31*(i+.5)/S,th=(j+.5)/R*Math.PI*2;g.addGroup(k,6,Math.sin(th)<-.28?2:(x>10|| (x<0&&Math.sin(th)>.82))?1:0);}
+g.setAttribute('position',new T.Float32BufferAttribute(verts,3));g.setIndex(ids);g.computeVertexNormals();
+// Merge consecutive material ranges to avoid thousands of draw calls.
+const groups=g.groups.slice();g.clearGroups();for(let m=0;m<3;m++){const ordered=[];for(const q of groups)if(q.materialIndex===m)ordered.push(...ids.slice(q.start,q.start+q.count));if(m===0)g.userData.sorted=[];let start=g.userData.sorted.length;g.userData.sorted.push(...ordered);g.addGroup(start,ordered.length,m);}g.setIndex(g.userData.sorted);mesh(g,[blue,yellow,red],ship);
+for(let x=-12;x<14;x+=2.1){let p=[];for(let j=0;j<=64;j++)p.push(point(x,j/64*Math.PI*2));tube(ship,ink,p,.035);}
+for(const th of [.2,.65,1.15,2,2.65,3.35,4.1,5.2,5.9]){let p=[];for(let i=0;i<=50;i++)p.push(point(-14+29*i/50,th));tube(ship,ink,p,.027);}
+const wings=[],fans=[];
+function wingMesh(p,side){const span=[ [0,8,-8,1.0],[3,6,-10,.85],[7,3,-12,.55],[12,-2,-13,.32],[16,-7,-13,.08] ];let v=[],ix=[];for(const [z,le,te,h] of span){for(let j=0;j<=40;j++){let t=j/40*Math.PI*2;v.push((le+te)/2+(le-te)/2*Math.cos(t),h*Math.sin(t),side*z);}}for(let i=0;i<span.length-1;i++)for(let j=0;j<40;j++){let n=i*41+j;ix.push(n,n+1,n+41,n+1,n+42,n+41);}const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(v,3));geo.setIndex(ix);geo.computeVertexNormals();const m=yellow.clone();m.side=T.DoubleSide;mesh(geo,m,p);for(const [z,le,te,h] of span.slice(1,-1))tube(p,ink,[[le,.02,side*z],[(le+te)/2,h+.02,side*z],[te,.02,side*z]],.045);}
 for(const side of [-1,1]){
-for(let i=0;i<18;i++){const x=-8+i*.9,z=side*3.35*Math.sqrt(1-(x/14)**2);box(ship,trim,x,-.65,z,.72,.14,.17);}
-for(let i=0;i<9;i++){const x=-7+i*1.45;box(ship,ivory,x,2.05,side*2.8,.95,.12,.28);}
-for(let j=0;j<4;j++){const x=-10+j*1.8;const pod=ell(ship,ivory,x,-1.7,side*3.15,1.5,.55,.65);box(ship,dark,x-.5,-1.65,side*3.7,.55,.22,.12);}
-const fin=new T.Shape();fin.moveTo(-12,1);fin.lineTo(-14,6.5);fin.lineTo(-10,6.5);fin.lineTo(-5,1);fin.closePath();mesh(new T.ExtrudeGeometry(fin,{depth:.25,bevelEnabled:false}),ivory,ship,0,0,side*1.8);
-for(let i=0;i<7;i++)box(ship,dark,-7+i*.8,3.65,side*1.35,.12,.45,.12);
-box(ship,red,-5,3.9,side*1.4,5.2,.13,.13);
+const w=new T.Group();w.position.set(-2,-.4,side*3.7);ship.add(w);wings.push(w);wingMesh(w,side);
+for(let j=0;j<2;j++){let z=side*(4.8+j*4),x=-7-j*2;ell(w,blue,x,.1,z,3.3,1.2,1.2);for(let k=0;k<4;k++){let o=mesh(new T.TorusGeometry(1.04,.09,8,32),k===1?red:steel,w,x-2.4+k*.55,.1,z);o.rotation.y=Math.PI/2;}let fan=new T.Group();fan.position.set(x-3.1,.1,z);w.add(fan);fans.push(fan);for(let k=0;k<9;k++){let blade=box(fan,steel,0,0,0,.12,1.65,.13);blade.rotation.x=k*Math.PI/9;}let hub=ell(fan,dark,0,0,0,.35,.32,.32);}
+for(let deck=0;deck<3;deck++)for(let i=0;i<22;i++){let x=-10+i*.72,th=.17+deck*.27;let p=point(x,side>0?th:Math.PI-th);let o=box(ship,warm,p[0],p[1],p[2]+side*.06,.49,.33,.13);o.rotation.x=side*th; }
+for(let i=0;i<8;i++){let x=-9+i*1.7;let p=point(x,side>0?5.95:3.47);box(ship,dark,p[0],p[1],p[2],.85,.24,.18);}
+ell(ship,red,-6,-3.1,side*2.2,6.4,1.15,1.35);ell(ship,steel,-10,-3.1,side*2.2,2.8,.9,.9);
+for(let k=0;k<3;k++)tube(ship,steel,[[-13,-1.7+k*.3,side*2.5],[-10,-1.7+k*.3,side*3.6],[-7,-1.7+k*.3,side*3.7]],.09);
 }
-for(let i=0;i<5;i++)box(ship,trim,-5+i*1.2,4.45,0,.65,.15,1.3);
-// Continuous lofted pressure hull, panel seams and aerospace markings.
-const shell=new T.Group();ship.add(shell);
-const stations=[[-15,.08,.08],[-13,2.1,1.8],[-9,3.8,2.8],[-3,4.25,3.05],[4,3.9,2.85],[10,2.8,2.15],[14,1.15,1.1],[16,.04,.04]];
-const verts=[],idx=[];const rings=64,sections=72;
-for(let i=0;i<=sections;i++){let x=-15+31*i/sections,j=0;while(j<stations.length-2&&x>stations[j+1][0])j++;let a=stations[j],b=stations[j+1],u=(x-a[0])/(b[0]-a[0]);u=u*u*(3-2*u);let w=T.MathUtils.lerp(a[1],b[1],u),r=T.MathUtils.lerp(a[2],b[2],u);for(let k=0;k<=rings;k++){let th=k/rings*Math.PI*2;verts.push(x,Math.sin(th)*r,Math.cos(th)*w);if(i<sections&&k<rings){let n=i*(rings+1)+k;idx.push(n,n+1,n+rings+1,n+1,n+rings+2,n+rings+1);}}}
-const loft=new T.BufferGeometry();loft.setAttribute('position',new T.Float32BufferAttribute(verts,3));loft.setIndex(idx);loft.computeVertexNormals();mesh(loft,ivory,shell);
-for(const side of [-1,1]){for(let i=0;i<22;i++){let x=-9+i*.82;box(ship,warm,x,1.35,side*(3.95*Math.sqrt(1-(x/16)**2)),.48,.32,.12);}for(let i=0;i<6;i++){let x=-8+i*2.3;box(ship,trim,x,3.15,side*2.4,1.5,.08,.22);}
-const marking=document.createElement('canvas');marking.width=512;marking.height=128;const mc=marking.getContext('2d');mc.fillStyle='#b83c30';mc.font='bold 72px Arial';mc.fillText('VOYAGE 27',12,85);const decal=new T.CanvasTexture(marking);const label=mesh(new T.PlaneGeometry(7,1.75),new T.MeshBasicMaterial({map:decal,transparent:true,depthWrite:false}),ship,0,-.25,side*4.3);if(side<0)label.rotation.y=Math.PI;
-}
-// Aerospace machinery: layered nacelles, nozzle petals, structural ribs and service panels.
-for(const w of wings){const side=Math.sign(w.position.z);for(let j=0;j<3;j++){const z=side*(3+j*3.5),x=-5-j*1.6;
-for(let k=0;k<3;k++){const collar=mesh(new T.TorusGeometry(.94-k*.045,.055,8,32),trim,w,x-1.65-k*.45,.4,z);collar.rotation.y=Math.PI/2;}
-for(let k=0;k<12;k++){const a=k*Math.PI/6;const petal=box(w,ivory,x-2.55,.4+.88*Math.cos(a),z+.88*Math.sin(a),.65,.13,.22);petal.rotation.x=a;}
-for(let k=0;k<4;k++)box(w,dark,x+.4+k*.35,1.37,z,.18,.06,.8);
-box(w,red,x+.8,1.4,z,.8,.08,.22);
-}
-for(let k=0;k<7;k++){let z=side*(2+k*1.8);box(w,trim,-7-k*.45,.28,z,2.5,.045,.045);}
-}
-for(const side of [-1,1]){for(let k=0;k<12;k++){let x=-8+k*1.35;let z=side*3.65*Math.sqrt(1-(x/15)**2);box(ship,trim,x,-1.05,z,.055,.8,.12);box(ship,dark,x+.35,-1.45,z*.94,.38,.22,.15);}
-for(let k=0;k<6;k++){let x=-8+k*2.1;ell(ship,ivory,x,2.8,side*2.4,.8,.45,.35);box(ship,glass,x+.25,2.85,side*2.72,.6,.25,.09);}
-}
+ell(ship,blue,-4,3.6,0,7.2,1.35,2.5);ell(ship,glass,8,1.9,0,3.3,.72,1.55);ell(ship,yellow,11.2,.8,0,2.4,.65,1.3);
+for(let i=0;i<9;i++){let z=-1.2+i*.3;box(ship,warm,8.4,2.05,z,.75,.13,.19);}
+const tail=new T.Shape();tail.moveTo(-14,1);tail.lineTo(-14,7);tail.lineTo(-10,6.5);tail.lineTo(-5,2);tail.closePath();mesh(new T.ExtrudeGeometry(tail,{depth:.35,bevelEnabled:true,bevelSize:.12,bevelThickness:.1}),red,ship,0,0,-.17);
+for(let i=0;i<3;i++){let x=-6+i*2.6;ell(ship,steel,x,4.65,0,.7,.4,.7);mesh(new T.CylinderGeometry(.045,.09,1.7,8),steel,ship,x,5.5,0);}
 const N=161,L=80,dx=L/(N-1),h=new Float32Array(N*N),v=new Float32Array(N*N),tex=new T.DataTexture(h,N,N,T.RedFormat,T.FloatType);tex.needsUpdate=true;tex.minFilter=tex.magFilter=T.NearestFilter;
 function waveStep(dt,x,z,force){for(let j=1;j<N-1;j++)for(let i=1;i<N-1;i++){let k=j*N+i,lap=(h[k-1]+h[k+1]+h[k-N]+h[k+N]-4*h[k])/(dx*dx);let edge=Math.min(i,j,N-1-i,N-1-j);let X=i*dx-L/2-x,Z=j*dx-L/2-z;let bow=Math.exp(-((X-5)**2/18+Z*Z/12));let shoulders=Math.exp(-((X+1)**2/55+(Math.abs(Z)-4)**2/5));let trough=Math.exp(-((X+4)**2/45+Z*Z/15));v[k]+=(16*lap-(.25+Math.max(0,12-edge)*.35)*v[k]+force*(bow+.65*shoulders-.8*trough))*dt;}for(let k=0;k<h.length;k++)h[k]+=v[k]*dt;tex.needsUpdate=true;}
 const uniforms={time:{value:0},local:{value:tex},sun:{value:sun}};
