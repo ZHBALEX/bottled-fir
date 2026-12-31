@@ -63,7 +63,30 @@ for(let i=0;i<12;i++){let o=new T.Mesh(new T.PlaneGeometry(4+(i%4)*2,39),rayMat)
 const floor=new T.Mesh(new T.PlaneGeometry(145,100,30,24).rotateX(-Math.PI/2),new T.MeshStandardMaterial({color:0x234d53,roughness:1}));floor.position.y=-32;scene.add(floor);
 // Five-act camera: side reveal, low bow angle, rear chase, climb, horizon.
 const cameraKeys=[[0,22,2,38,0,.4,0],[5,17,2,36,1,.4,0],[9,16,3,35,2,.6,0],[12.5,20,4.0,38,0,.9,0],[17,-5,2.5,39,2,1,0],[21,-24,1.3,35,2,1,0],[25,-17,3,39,1,1,0],[31,5,4,42,0,1,0],[39,18,11,47,1,1.0,0],[48,8,15,62,0,0,0]];
-function cameraAt(t,p){let i=0;while(i<cameraKeys.length-2&&t>cameraKeys[i+1][0])i++;let a=cameraKeys[i],b=cameraKeys[i+1],u=sm(a[0],b[0],t);let q=a.slice(1).map((v,j)=>T.MathUtils.lerp(v,b[j+1],u));let factor=Math.max(.80,1.4/cam.aspect),y=p.y+q[1]*Math.min(1.18,factor);let tSea=sm(13,16,t)*(1-sm(25,29,t));y=Math.max(y,3.0*tSea-15*(1-tSea));cam.position.set(p.x+q[0]*factor,y,q[2]*factor);cam.lookAt(p.x+q[3],p.y+q[4],q[5]);cam.updateMatrixWorld(true);}
+// Use actual ER-3 mesh support points to frame the moving geometry.
+// Build once; only a few extreme points per mesh are projected at runtime.
+const supports=[],dirs=[];
+for(let x=-1;x<=1;x++)for(let y=-1;y<=1;y++)for(let z=-1;z<=1;z++)if(x||y||z)dirs.push(new T.Vector3(x,y,z).normalize());
+ship.traverse(o=>{if(!o.isMesh)return;const a=o.geometry.attributes.position,chosen=new Set(),q=new T.Vector3();for(const dir of dirs){let max=-Infinity,j0=0;for(let j=0;j<a.count;j++){q.fromBufferAttribute(a,j);let d=q.dot(dir);if(d>max){max=d;j0=j;}}chosen.add(j0);}supports.push([o,Array.from(chosen,j=>new T.Vector3().fromBufferAttribute(a,j))]);});
+const target=new T.Vector3(),right=new T.Vector3(),offset=new T.Vector3(),temp=new T.Vector3(),back=new T.Vector3();
+function bounds(){let x0=1e6,x1=-1e6,y0=1e6,y1=-1e6;for(const [o,points] of supports)for(const p of points){temp.copy(p).applyMatrix4(o.matrixWorld).project(cam);x0=Math.min(x0,temp.x);x1=Math.max(x1,temp.x);y0=Math.min(y0,temp.y);y1=Math.max(y1,temp.y);}return [x0,x1,y0,y1];}
+function cameraAt(t,p){
+ let i=0;while(i<cameraKeys.length-2&&t>cameraKeys[i+1][0])i++;let a=cameraKeys[i],b=cameraKeys[i+1],u=sm(a[0],b[0],t);let q=a.slice(1).map((v,j)=>T.MathUtils.lerp(v,b[j+1],u));
+ let factor=Math.max(.90,1.4/cam.aspect),y=p.y+q[1]*Math.min(1.18,factor),tSea=sm(13,16,t)*(1-sm(25,29,t));y=Math.max(y,3.0*tSea-15*(1-tSea));
+ cam.position.set(p.x+q[0]*factor,y,q[2]*factor);target.set(p.x+q[3]-1.8,p.y+q[4],q[5]);cam.lookAt(target);cam.updateMatrixWorld(true);ship.updateMatrixWorld(true);
+ for(let k=0;k<3;k++){
+  const b=bounds(),cx=(b[0]+b[1])*.5,cy=(b[2]+b[3])*.5,depth=cam.position.distanceTo(target),vf=Math.tan(cam.fov*Math.PI/360);
+  // Recenter horizontally without raising the low sea-level camera.
+  right.setFromMatrixColumn(cam.matrixWorld,0);right.y=0;right.normalize();
+  offset.copy(right).multiplyScalar(cx*depth*vf*cam.aspect*.90);cam.position.add(offset);target.add(offset);
+  let grow=Math.max(1,(b[1]-b[0])/1.73,(b[3]-b[2])/1.43);
+  if(grow>1){back.copy(cam.position).sub(target);back.y=0;cam.position.addScaledVector(back,grow-1);}
+  // Keep the scene low and wide at sea level; lift the aim only if necessary.
+  if(Math.abs(cy)>.25)target.y+=cy*depth*vf*.7;
+  cam.lookAt(target);cam.updateMatrixWorld(true);
+ }
+}
+
 let clock=0,idle=0,playing=true,scrub=false,resume=false,dirty=true,last=null;
 try{const worker=new Worker('fluid-worker.js?v=8');worker.onmessage=e=>{if(!e.data.error){ocean.receive(e.data);dirty=true;}worker.terminate();};worker.onerror=()=>worker.terminate();worker.postMessage('build');}catch(e){/* Analytical wake fallback when workers unavailable. */}
 function format(t){return '00:'+String(Math.floor(clamp(t,0,DURATION))).padStart(2,'0');}
