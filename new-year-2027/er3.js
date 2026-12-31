@@ -86,6 +86,20 @@ global.createER3=function(T){
  for(let i=0;i<3;i++){const x=-9+i*2.1;let a=sphere(ship,cream,x,5.2,0,.42,.22,.42);let p=mesh(new T.CylinderGeometry(.032,.055,1.05,8),steel);p.position.set(x,5.75,0);box(ship,steel,x,6.1,0,.06,.06,.6);}
  // Compact geometry metadata and animation. No weapons; civilian transport.
  ship.userData.animate=function(t,air,deploy){for(const q of wings)q.group.rotation.x=-q.side*(1-deploy)*.39;for(const r of rotors)r.rotation.x=t*(5+air*17);for(const q of gates){if(q.kind==='intake')q.group.rotation.z=-air*1.1;else q.group.rotation.z=.055*Math.sin(t*1.3)*air;}for(let i=0;i<glows.length;i++){let isWater=i%2===1;glows[i].emissiveIntensity=isWater?.15+(1-air)*1.1:.12+air*1.65;glows[i].emissive.setHex(isWater?0x32aac2:0xffb765);}};
+ // Batch static surfaces by material within each moving assembly; keep the
+ // independent wing, rotor and gate transforms intact. No extra library.
+ ship.updateMatrixWorld(true);
+ const anchors=new Set([ship,...wings.map(w=>w.group),...rotors,...gates.map(g=>g.group)]);
+ for(const root of anchors){
+   const inv=root.matrixWorld.clone().invert(),byMat=new Map(),remove=[];
+   function scan(o){if(o!==root&&anchors.has(o))return;if(o.isMesh){
+     const geo=o.geometry,p=geo.attributes.position,n=geo.attributes.normal,ix=geo.index,mm=Array.isArray(o.material)?o.material:[o.material],groups=Array.isArray(o.material)?geo.groups:[{start:0,count:ix?ix.count:p.count,materialIndex:0}];const tr=inv.clone().multiply(o.matrixWorld),normalMatrix=new T.Matrix3().getNormalMatrix(tr);const a=new T.Vector3(),b=new T.Vector3();
+     for(const grp of groups){const m=mm[grp.materialIndex];if(!byMat.has(m))byMat.set(m,{pos:[],norm:[],ids:[]});const d=byMat.get(m),seen=new Map();for(let j=grp.start;j<grp.start+grp.count;j++){const k=ix?ix.getX(j):j;if(!seen.has(k)){seen.set(k,d.pos.length/3);a.fromBufferAttribute(p,k).applyMatrix4(tr);b.fromBufferAttribute(n,k).applyMatrix3(normalMatrix).normalize();d.pos.push(a.x,a.y,a.z);d.norm.push(b.x,b.y,b.z);}d.ids.push(seen.get(k));}}
+     remove.push(o);
+   }for(const c of o.children.slice())scan(c);}
+   scan(root);for(const o of remove){o.removeFromParent();o.geometry.dispose();}
+   for(const [m,d] of byMat){const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(d.pos,3));g.setAttribute('normal',new T.Float32BufferAttribute(d.norm,3));g.setIndex(d.ids);g.computeBoundingSphere();mesh(g,m,root);}
+ }
  return ship;
 };
 })(globalThis);
