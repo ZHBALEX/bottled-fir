@@ -69,6 +69,28 @@ g.createVoyageWorld=function(T,scene){
  // Rain is a single line batch, generated around the camera from clock.
  const count=1100,arr=new Float32Array(count*6),seeds=Array.from({length:count},()=>[rand(),rand(),rand(),rand()]);const rg=new T.BufferGeometry();rg.setAttribute('position',new T.BufferAttribute(arr,3));const rm=new T.LineBasicMaterial({color:0xa9c5d8,transparent:true,opacity:0,depthWrite:false});const rain=new T.LineSegments(rg,rm);rain.frustumCulled=false;weather.add(rain);
  const lightningG=new T.BufferGeometry(),bolt=[];let x=-54,y=62,z=-98;for(let i=0;i<12;i++){let xx=x+(rand()-.5)*8,yy=y-4.3;bolt.push(x,y,z,xx,yy,z);x=xx;y=yy;}lightningG.setAttribute('position',new T.Float32BufferAttribute(bolt,3));const lm=new T.LineBasicMaterial({color:0xd3eaff,transparent:true,opacity:0,depthWrite:false});const lightning=new T.LineSegments(lightningG,lm);weather.add(lightning);
+ // Merge static port and city surfaces by material, leaving animated workboats,
+ // dirigibles, light beam and instanced facade details independent.
+ world.updateMatrixWorld(true);
+ const moving=new Set([...boats,...airships,beamRoot]);
+ for(const root of [coast,city]){
+   const inv=root.matrixWorld.clone().invert(),groups=new Map(),remove=[];
+   function walk(o){
+     if(moving.has(o))return;
+     if(o.isMesh&&!o.isInstancedMesh&&!Array.isArray(o.material)&&o.material.isMeshStandardMaterial&&!o.material.transparent){
+       const a=o.geometry.attributes.position,n=o.geometry.attributes.normal,c=o.geometry.attributes.color,ix=o.geometry.index,m=o.material;
+       if(n){let g=groups.get(m);if(!g){g={p:[],n:[],c:[],ids:[]};groups.set(m,g);}
+         const transform=inv.clone().multiply(o.matrixWorld),nm=new T.Matrix3().getNormalMatrix(transform),p0=new T.Vector3(),n0=new T.Vector3(),base=g.p.length/3;
+         for(let j=0;j<a.count;j++){p0.fromBufferAttribute(a,j).applyMatrix4(transform);n0.fromBufferAttribute(n,j).applyMatrix3(nm).normalize();g.p.push(p0.x,p0.y,p0.z);g.n.push(n0.x,n0.y,n0.z);if(c)g.c.push(c.getX(j),c.getY(j),c.getZ(j));else g.c.push(1,1,1);}
+         for(let j=0;j<(ix?ix.count:a.count);j++)g.ids.push(base+(ix?ix.getX(j):j));remove.push(o);
+       }
+     }
+     for(const child of o.children.slice())walk(child);
+   }
+   walk(root);
+   for(const o of remove){o.removeFromParent();o.geometry.dispose();}
+   for(const [m,g] of groups){const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(g.p,3));geo.setAttribute('normal',new T.Float32BufferAttribute(g.n,3));if(m.vertexColors)geo.setAttribute('color',new T.Float32BufferAttribute(g.c,3));geo.setIndex(g.ids);geo.computeBoundingSphere();mesh(root,geo,m,0,0,0);}
+ }
  function update(t,cam,sub,w){
    coast.visible=sub<.99;city.visible=sub<.99;beamRoot.rotation.y=t*.24;beamM.uniforms.strength.value=(1-w.dawn)*.9*(1-sub);glow.emissiveIntensity=1.8-.7*w.dawn;
    boats.forEach((b,i)=>{b.position.set(46+i*15+t*.18,.16*Math.sin(t*1.6+i),-66-i*9);b.rotation.set(0,-.18+i*.08,.035*Math.sin(t*1.2+i));});
