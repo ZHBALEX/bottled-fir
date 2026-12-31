@@ -22,15 +22,17 @@ header{position:absolute;top:max(22px,env(safe-area-inset-top));left:max(26px,en
 @media(max-width:650px){header{left:16px;right:16px;top:max(15px,env(safe-area-inset-top))}.symbol{width:28px;height:28px;font-size:15px}.brand{gap:9px}.player{width:calc(100% - 22px);padding:9px 10px 5px;border-radius:12px}.row{gap:8px}.control{width:34px;height:34px;flex-basis:34px}.chapters{margin-left:0;gap:2px}.chapters button{font-size:9px;padding:5px 0}.chapters button:before{display:none}#fullscreen{display:none}#phase{left:16px;bottom:calc(max(18px,env(safe-area-inset-bottom)) + 83px)}#greeting{top:22%;left:20px}}
 @media(max-height:430px){header{top:12px}.player{bottom:8px;padding:6px 12px 4px}.chapters button{padding:3px 0}#phase{bottom:77px}#greeting{top:17%}#greeting h1{font-size:clamp(42px,11vw,86px);margin:2px 0}}
 @media(prefers-reduced-motion:reduce){#greeting{transition:none}}
+.player{background:#0c1d2b8c;border-color:#d5e2e52c;box-shadow:0 10px 34px #0003;padding-top:10px}.chapters button{letter-spacing:.025em}#chrome{background:linear-gradient(180deg,#06101c8c 0%,transparent 19%,transparent 72%,#071725bc 100%)}#greeting{top:14%}#greeting h1{color:#fff2d9;text-shadow:0 4px 44px #1c334a88}
+@media(max-width:650px){#greeting{top:20%}}
 </style></head><body>
 <div id="loading" role="status">Preparing the ER-3 voyage…</div>
 <div id="chrome">
 <header><div class="brand"><div class="symbol" aria-hidden="true">△</div><div><div class="eyebrow">Forma Lab · Seasonal voyage</div><div class="name">Voyage 2027</div></div></div><a class="archive" href="../celebrations/">Archive ↗</a></header>
 <div id="greeting"><div class="eyebrow">A new voyage begins</div><h1>2027</h1><p>Beyond the sea, beyond the sky.</p><p lang="zh">愿新的一年，乘风破浪。</p></div>
-<div id="phase">01 / DEEP OCEAN</div>
+<div id="phase">01 / ABYSS</div>
 <section class="player" aria-label="Voyage playback">
-<div class="row"><button id="play" class="control" aria-label="Pause">Ⅱ</button><span class="time" id="elapsed">00:00</span><div class="track"><input id="seek" aria-label="Seek animation" type="range" min="0" max="36" step=".05" value="0"></div><span class="time">00:36</span><button id="replay" class="control" aria-label="Replay">↻</button><button id="fullscreen" class="control" aria-label="Toggle fullscreen">⛶</button></div>
-<nav class="chapters" aria-label="Chapters"><button data-time="0">Undersea</button><button data-time="7">Ascent</button><button data-time="13">Breakthrough</button><button data-time="21">Flight</button><button data-time="31">Horizon</button></nav>
+<div class="row"><button id="play" class="control" aria-label="Pause">Ⅱ</button><span class="time" id="elapsed">00:00</span><div class="track"><input id="seek" aria-label="Seek animation" type="range" min="0" max="48" step=".05" value="0"></div><span class="time">00:48</span><button id="replay" class="control" aria-label="Replay">↻</button><button id="fullscreen" class="control" aria-label="Toggle fullscreen">⛶</button></div>
+<nav class="chapters" aria-label="Chapters"><button data-time="0">Abyss</button><button data-time="9">Storm</button><button data-time="18">Skim</button><button data-time="30">Ascent</button><button data-time="42">Horizon</button></nav>
 </section></div>
-<script src="../vendor/three.js"></script><script src="er3.js?v=7"></script><script src="main.js?v=7"></script>
+<script src="../vendor/three.js"></script><script src="cinema-path.js?v=8"></script><script src="er3.js?v=8"></script><script src="cinema-world.js?v=8"></script><script src="cinema-ocean.js?v=8"></script><script src="main.js?v=8"></script>
 </body></html>
