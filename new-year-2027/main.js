@@ -118,8 +118,8 @@ function draw(dt){
  ocean.update(clock,w,p,cam,sub);ocean.U.time.value=motion;
  sprayMat.uniforms.clock.value=clock;sprayMat.uniforms.sub.value=sub;sheets(clock,p);
  marine.visible=sub>.02;marineMat.opacity=.32*sub;marine.position.y=.4*Math.sin(clock*.38);shafts.visible=sub>.02;rayMat.uniforms.clock.value=clock;rayMat.uniforms.strength.value=sub;floor.visible=sub>.01;
- if(scrub){ocean.U.captureReady.value=0;}else{ocean.capture(cam,motion,(view,medium)=>{setupMedium(view,medium,w);environment.world.visible=medium<.99;floor.visible=medium>.01;},[spray,curtain,marine,shafts,environment.weather]);}
- environment.world.visible=true;floor.visible=sub>.01;setupMedium(cam,sub,w);
+ if(scrub){ocean.U.captureReady.value=0;}else{ocean.capture(cam,motion,(view,medium)=>{setupMedium(view,medium,w);environment.world.visible=medium<.99;environment.setMedium(medium);floor.visible=medium>.01;},[spray,curtain,marine,shafts,environment.weather]);}
+ environment.world.visible=true;environment.setMedium(sub);floor.visible=sub>.01;setupMedium(cam,sub,w);
  if(!scrub)seek.value=String(clock);seek.style.setProperty('--progress',(100*clock/DURATION).toFixed(2)+'%');elapsed.textContent=format(clock);
  phase.textContent=clock<8?'01 / ABYSS':clock<15?'02 / STORM LAUNCH':clock<25?'03 / SURFACE SKIM':clock<40?'04 / SKY ASCENT':'05 / NEW HORIZON';
  greeting.classList.toggle('show',clock>=40);renderer.render(scene,cam);dirty=false;
