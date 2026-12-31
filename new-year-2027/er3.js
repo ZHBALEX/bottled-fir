@@ -192,6 +192,16 @@ global.createER3=function(T){
    const st=[[-7.3,.10,.25,-.12,0],[-6.2,.43,.56,-.48,.04],[-3.2,.55,.58,-.57,0],[-1.2,.33,.39,-.26,0],[-.5,.04,.10,-.10,0]];
    const fair=new T.Group();fair.position.set(0,-1.55,side*4.23);ship.add(fair);gridSurface(fair,(u,v)=>P(-7.3+6.8*u,v*Math.PI*2,0,st),28,32,[blue3,steel],(u,v)=>Math.sin(v*Math.PI*2)>.7?1:0);
  }
+ // Rear inspection decks: steel truss, rail, machinery and exposed ducts.
+ for(const side of [1,-1]){
+   const th=t=>side===1?t:Math.PI-t;
+   const deck=new T.Group();deck.position.set(-10.2,-1.4,side*4.25);ship.add(deck);
+   box(deck,navy,0,-.48,0,3.65,.16,1.30);
+   for(let i=0;i<4;i++){let x=-1.5+i*.95;box(deck,steel,x,0,side*.50,.14,1.05,.12);box(deck,blue3,x,.40,side*.53,.53,.17,.17);pipe(deck,titanium,[[x-.37,-.4,side*.55],[x+.28,.4,side*.55]],.055);box(deck,primer,x,-.16,-side*.21,.55,.55,.38);}
+   pipe(deck,steel,[[-1.9,.45,side*.56],[0,.45,side*.56],[1.9,.45,side*.56]],.052);
+   for(let i=0;i<3;i++)pipe(ship,i===0?red2:steel,[[-14.6,1.85+i*.21,side*3.2],[-13.1,1.25+i*.21,side*4.30],[-10.8,1.15+i*.21,side*4.85]],.075);
+   for(let i=0;i<8;i++){let x=-13.2+i*.42;let a=th(.04);patch(x,x+.31,a-.045,a+.045,.10,titanium);}
+ }
  // Rooftop and bridge-scale details, with structures sized to the hull.
  for(let i=0;i<4;i++){let x=-9.0+i*2.4;box(ship,blue3,x,4.97,0,.85,.16,1.25);for(const z of [-.48,.48])box(ship,steel,x,5.08,z,.6,.045,.055);}
  const mast=new T.Group();mast.position.set(-8.9,5.24,0);ship.add(mast);let stem=mesh(new T.CylinderGeometry(.07,.13,1.95,10),steel,mast);stem.position.y=.96;
@@ -216,6 +226,27 @@ global.createER3=function(T){
  // speckle, and darker lower-hull deposits. All moving parts retain their
  // local coordinates and every merged material receives its color attribute.
  const painted=new Set([blue,blue2,blue3,yellow,yellow2,red,red2,cream,steel,primer,titanium]);
+ // Fine industrial coating, stable in local part coordinates.
+ for(const m of painted){
+   m.customProgramCacheKey=()=> 'er3-industrial-coating-r4';
+   m.onBeforeCompile=shader=>{
+     shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vER3Paint;').replace('#include <begin_vertex>','#include <begin_vertex>\nvER3Paint=position;');
+     shader.fragmentShader=shader.fragmentShader.replace('#include <common>',`#include <common>
+       varying vec3 vER3Paint;
+       float er3Hash(vec3 p){p=fract(p*.1031);p+=dot(p,p.yzx+33.33);return fract((p.x+p.y)*p.z);}
+       float er3Noise(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(mix(er3Hash(i),er3Hash(i+vec3(1,0,0)),f.x),mix(er3Hash(i+vec3(0,1,0)),er3Hash(i+vec3(1,1,0)),f.x),f.y),mix(mix(er3Hash(i+vec3(0,0,1)),er3Hash(i+vec3(1,0,1)),f.x),mix(er3Hash(i+vec3(0,1,1)),er3Hash(i+vec3(1,1,1)),f.x),f.y),f.z);}
+     `).replace('#include <color_fragment>',`#include <color_fragment>
+       float er3Grain=er3Noise(vER3Paint*23.0);
+       float er3Weather=er3Noise(vER3Paint*vec3(.9,3.6,2.7));
+       float er3Scuff=er3Noise(vER3Paint*vec3(2.3,39.,12.));
+       float er3AA=1./(1.+36.*length(fwidth(vER3Paint)));
+       diffuseColor.rgb*=.92+.12*er3Weather+(.12*er3Grain-.06)*er3AA;
+       diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(.64,.70,.72),smoothstep(.84,.98,er3Scuff)*er3AA*.38);
+     `).replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
+       roughnessFactor=clamp(roughnessFactor+.15*(er3Weather-.4)+.08*(er3Grain-.5)*er3AA,.17,.80);
+     `);
+   };
+ }
  ship.updateMatrixWorld(true);
  const rootInv=ship.matrixWorld.clone().invert(),q=new T.Vector3();
  ship.traverse(o=>{if(!o.isMesh)return;const g=o.geometry,a=g.attributes.position,m=o.material,c=new Float32Array(a.count*3),mat=rootInv.clone().multiply(o.matrixWorld),wear=painted.has(m);
