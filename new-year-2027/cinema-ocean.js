@@ -3,15 +3,15 @@
    It is an artistic renderer, not a resolved 3-D air-water Navier-Stokes solver. */
 (function(g){'use strict';
 g.createCinemaOcean=function(T,scene,renderer,sun,low){
- const NX=97,NZ=73,rgba=new Float32Array(NX*NZ*4),field=new T.DataTexture(rgba,NX,NZ,T.RGBAFormat,T.FloatType);
+ const NX=129,NZ=97,rgba=new Float32Array(NX*NZ*4),field=new T.DataTexture(rgba,NX,NZ,T.RGBAFormat,T.FloatType);
  field.minFilter=field.magFilter=T.NearestFilter;field.generateMipmaps=false;field.needsUpdate=true;
  const reflection=new T.WebGLRenderTarget(1,1,{depthBuffer:true}),refraction=new T.WebGLRenderTarget(1,1,{depthBuffer:true});
  refraction.depthTexture=new T.DepthTexture(1,1,T.UnsignedIntType);
  const mirror=new T.PerspectiveCamera(),reflectionMatrix=new T.Matrix4(),refractionMatrix=new T.Matrix4();
  const U={time:{value:0},storm:{value:0},dawn:{value:0},sub:{value:1},flash:{value:0},uSun:{value:sun},ship:{value:new T.Vector3()},local:{value:field},localReady:{value:0},reflection:{value:reflection.texture},refraction:{value:refraction.texture},refractionDepth:{value:refraction.depthTexture},reflectMatrix:{value:reflectionMatrix},refractMatrix:{value:refractionMatrix},captureReady:{value:0},nearFar:{value:new T.Vector2(.15,650)}};
  let snapshots=null,prev=-1,dirty=true,lastCapture=-99,passCount=0;
- function receive(s){if(s.error)return; snapshots=s;prev=-1;dirty=true;U.localReady.value=1;}
- function updateLocal(t){if(!snapshots||Math.abs(t-prev)<.00001)return;prev=t;const count=NX*NZ,q=Math.min(snapshots.frames-1,Math.max(0,t*snapshots.fps)),a=Math.floor(q),b=Math.min(a+1,snapshots.frames-1),w=q-a;for(let i=0;i<count;i++){rgba[i*4]=snapshots.height[a*count+i]*(1-w)+snapshots.height[b*count+i]*w;rgba[i*4+1]=(snapshots.foam[a*count+i]*(1-w)+snapshots.foam[b*count+i]*w)/255;rgba[i*4+3]=1;}field.needsUpdate=true;}
+ function receive(s){if(s.error||s.nx!==NX||s.nz!==NZ)return; snapshots=s;prev=-1;dirty=true;U.localReady.value=1;}
+ function updateLocal(t){if(!snapshots||Math.abs(t-prev)<.00001)return;prev=t;const count=NX*NZ,q=Math.min(snapshots.frames-1,Math.max(0,t*snapshots.fps)),a=Math.floor(q),b=Math.min(a+1,snapshots.frames-1),w=q-a;for(let i=0;i<count;i++){rgba[i*4]=(snapshots.height[a*count+i]*(1-w)+snapshots.height[b*count+i]*w)*(snapshots.heightScale||1);rgba[i*4+1]=(snapshots.foam[a*count+i]*(1-w)+snapshots.foam[b*count+i]*w)/255;rgba[i*4+3]=1;}field.needsUpdate=true;}
  const wave=`
  uniform float time,storm,localReady;uniform sampler2D local;uniform vec3 ship;
  // Finite depth is modeled only inside the local patch. Deep-water
@@ -23,7 +23,7 @@ g.createCinemaOcean=function(T,scene,renderer,sun,low){
    s+=vec3(a*sin(phase),a*k*cos(phase)*d);
  }return s;}
  vec2 fieldAt(vec2 p){vec2 uv=p/vec2(64.,48.)+.5;if(any(lessThan(uv,vec2(0.)))||any(greaterThan(uv,vec2(1.))))return vec2(0.);
- vec2 xy=clamp(uv*vec2(96.,72.),vec2(0.),vec2(95.999,71.999)),a=floor(xy),f=fract(xy),sz=vec2(97.,73.);
+ vec2 xy=clamp(uv*vec2(128.,96.),vec2(0.),vec2(127.999,95.999)),a=floor(xy),f=fract(xy),sz=vec2(129.,97.);
  vec2 b=mix(texture2D(local,(a+vec2(.5,.5))/sz).rg,texture2D(local,(a+vec2(1.5,.5))/sz).rg,f.x);
  vec2 c=mix(texture2D(local,(a+vec2(.5,1.5))/sz).rg,texture2D(local,(a+vec2(1.5,1.5))/sz).rg,f.x);
  vec2 edge=smoothstep(vec2(0.),vec2(.13),uv)*smoothstep(vec2(0.),vec2(.13),1.-uv);return mix(b,c,f.y)*edge.x*edge.y;}
@@ -42,8 +42,8 @@ g.createCinemaOcean=function(T,scene,renderer,sun,low){
  const mat=new T.ShaderMaterial({uniforms:U,side:T.DoubleSide,vertexShader:wave+`
  uniform mat4 reflectMatrix,refractMatrix;varying vec3 p,n0;varying float foam0;varying vec4 rPos,tPos;
  void main(){p=position;vec3 w=sea(p.xz);vec2 f=fieldAt(p.xz)*localReady+ wake(p.xz);p.y=w.x+f.x;
- float dx=(fieldAt(p.xz+vec2(.67,0.)).x-fieldAt(p.xz-vec2(.67,0.)).x)*.75*localReady;
- float dz=(fieldAt(p.xz+vec2(0.,.67)).x-fieldAt(p.xz-vec2(0.,.67)).x)*.75*localReady;
+ float dx=(fieldAt(p.xz+vec2(.5,0.)).x-fieldAt(p.xz-vec2(.5,0.)).x)*localReady;
+ float dz=(fieldAt(p.xz+vec2(0.,.5)).x-fieldAt(p.xz-vec2(0.,.5)).x)*localReady;
  n0=normalize(vec3(-w.y-dx,1.,-w.z-dz));foam0=f.y;rPos=reflectMatrix*vec4(p,1.);tPos=refractMatrix*vec4(p,1.);gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);}
  `,fragmentShader:noise+`
  uniform float time,storm,dawn,sub,flash,captureReady;uniform vec3 uSun;uniform vec3 ship;
@@ -85,8 +85,11 @@ g.createCinemaOcean=function(T,scene,renderer,sun,low){
   vec3 color=mix(water,re,f)+vec3(1.,.74,.40)*glint;
   float slope=1.-abs(n.y);
   float filaments=fbm(q*vec2(1.2,3.9)+vec2(t*.35,-t*.13));
+  float fine=fbm(q*vec2(6.,10.)+vec2(t*.3,-t*.22));
+  float shoreline=0.;for(int i=0;i<3;i++){vec2 center=i==0?vec2(-43.,-60.):(i==1?vec2(15.,-110.):vec2(108.,-108.));float rad=i==0?24.:(i==1?31.:25.);float d=length((q-center)/vec2(rad,rad*.67));float ring=(d-.78-.045*sin(t*1.8+q.x*.22)-.04*noise2(q*.3))/.06;shoreline=max(shoreline,exp(-ring*ring)*(.34+.30*storm));}
   float cap=smoothstep(.045,.24,slope)*smoothstep(.28,1.0,p.y)*(.30+.65*storm);
-  float foam=smoothstep(.12,.58,foam0+cap)*smoothstep(.23,.69,filaments+.17);
+  float foam=smoothstep(.11,.62,foam0+cap+shoreline)*smoothstep(.21,.73,filaments*.80+fine*.24+.12);
+  foam*=.78+.22*smoothstep(.21,.65,fine);
   foam*=1.-sub*.88;color=mix(color,vec3(.73,.85,.87)*(1.+.18*dawn),foam*.95);
   color+=vec3(.19,.27,.36)*flash*.15;
   vec3 haze=mix(vec3(.10,.18,.25),vec3(.68,.57,.44),dawn);haze=mix(haze,vec3(.018,.12,.19),sub);
@@ -100,7 +103,7 @@ g.createCinemaOcean=function(T,scene,renderer,sun,low){
  // Near geometry contains the only high-resolution water patch; far rings
  // meet its edges exactly and contribute visual swell only.
  function tile(x0,x1,z0,z1,nx,nz){let geo=new T.PlaneGeometry(x1-x0,z1-z0,nx,nz).rotateX(-Math.PI/2).translate((x0+x1)*.5,0,(z0+z1)*.5);let m=new T.Mesh(geo,mat);m.frustumCulled=false;surface.add(m);}
- const nx=low?100:160,nz=low?75:120;
+ const nx=low?128:192,nz=low?96:144;
  tile(-32,32,-24,24,nx,nz);tile(-210,-32,-24,24,low?44:64,nz);tile(32,210,-24,24,low?44:64,nz);
  tile(-210,210,-210,-24,low?120:192,44);tile(-210,210,24,210,low?120:192,44);
  function resize(w,h){let factor=low?.34:.48;let x=Math.max(128,Math.min(960,Math.round(w*factor))),y=Math.max(100,Math.min(640,Math.round(h*factor)));reflection.setSize(x,y);refraction.setSize(x,y);dirty=true;}
