@@ -73,7 +73,7 @@ const shafts=new T.Group();scene.add(shafts);const rayMat=new T.ShaderMaterial({
 for(let i=0;i<12;i++){let o=new T.Mesh(new T.PlaneGeometry(4+(i%4)*2,39),rayMat);o.position.set(-55+i*9,-18,-12+(i%4)*8);o.rotation.set(0,i*.62,-.28);shafts.add(o);}
 const floor=new T.Mesh(new T.PlaneGeometry(145,100,30,24).rotateX(-Math.PI/2),new T.MeshStandardMaterial({color:0x234d53,roughness:1}));floor.position.y=-32;scene.add(floor);
 const cameraKeys=[[0,22,3,39,0,0,0],[5,17,2,40,0,.2,0],[10,16,1,39,2,.2,0],[13,22,5,42,1,.6,0],[17,23,8,44,0,1,0],[23,19,10,46,0,1,0],[30,13,12,54,0,1,0],[36,4,18,72,0,1,0]];
-function cameraAt(t,p){let i=0;while(i<cameraKeys.length-2&&t>cameraKeys[i+1][0])i++;let a=cameraKeys[i],b=cameraKeys[i+1],u=sm(a[0],b[0],t);let q=a.slice(1).map((v,j)=>T.MathUtils.lerp(v,b[j+1],u));let factor=Math.max(1,1.4/cam.aspect);cam.position.set(p.x+q[0]*factor,p.y+q[1]*factor,q[2]*factor);cam.lookAt(p.x+q[3],p.y+q[4],q[5]);}
+function cameraAt(t,p){let i=0;while(i<cameraKeys.length-2&&t>cameraKeys[i+1][0])i++;let a=cameraKeys[i],b=cameraKeys[i+1],u=sm(a[0],b[0],t);let q=a.slice(1).map((v,j)=>T.MathUtils.lerp(v,b[j+1],u));let factor=Math.max(.78,1.4/cam.aspect);cam.position.set(p.x+q[0]*factor,p.y+q[1]*factor,q[2]*factor);cam.lookAt(p.x+q[3],p.y+q[4],q[5]);}
 let clock=0,idle=0,playing=true,scrub=false,resume=false,dirty=true,last=null;
 try{const worker=new Worker('fluid-worker.js?v=6');worker.onmessage=e=>{if(e.data.error){worker.terminate();return;}snapshots=e.data;U.uHasField.value=1;snapshotTime=-1;fieldAt(clock);dirty=true;worker.terminate();};worker.onerror=()=>worker.terminate();worker.postMessage('build');}catch(e){/* Analytical wake fallback when workers unavailable. */}
 function format(t){return '00:'+String(Math.floor(clamp(t,0,DURATION))).padStart(2,'0');}
@@ -84,14 +84,14 @@ function end(){if(!scrub)return;scrub=false;setPlaying(resume);}
 seek.addEventListener('pointerdown',begin);seek.addEventListener('input',()=>{setTime(seek.value);});seek.addEventListener('change',()=>{setTime(seek.value);end();});window.addEventListener('pointerup',end);window.addEventListener('pointercancel',end);window.addEventListener('blur',end);
 play.addEventListener('click',()=>{if(clock>=DURATION&&!playing)setTime(0);setPlaying(!playing);});replay.addEventListener('click',()=>{setTime(0);setPlaying(true);});
 for(const button of doc.querySelectorAll('[data-time]'))button.addEventListener('click',()=>setTime(button.dataset.time));
-if(full)full.addEventListener('click',()=>{if(doc.fullscreenElement)doc.exitFullscreen?.();else doc.documentElement.requestFullscreen?.().catch(()=>{});});
+if(full)full.addEventListener('click',()=>{if(doc.fullscreenElement){doc.exitFullscreen?.();}else if(doc.documentElement.requestFullscreen){doc.documentElement.requestFullscreen().catch(()=>{});}});
 window.addEventListener('keydown',e=>{if(e.target===seek||e.target?.tagName==='BUTTON')return;if(e.code==='Space'){e.preventDefault();setPlaying(!playing);}if(e.key==='ArrowRight'||e.key==='ArrowLeft'){e.preventDefault();setTime(clock+(e.key==='ArrowRight'?2:-2));}});
 function draw(dt){
  if(playing&&!scrub){if(clock<DURATION)clock=Math.min(DURATION,clock+dt);else idle+=dt;}
  const p=pose(clock),air=sm(12,20,clock),deploy=sm(8,18,clock);
  ship.position.set(p.x+Math.min(idle,30)*.5,p.y+.10*Math.sin(clock*1.3+idle),0);ship.rotation.set(.024*Math.sin(clock*.75+idle*.2),0,p.pitch+.012*Math.sin(idle*.7));ship.userData.animate(clock+idle,air,deploy);
  p.x=ship.position.x;cameraAt(clock,p);const sub=1-sm(-1.6,1.6,cam.position.y);
- scene.fog.color.setRGB(.11+.36*(1-sub),.31+.24*(1-sub),.40+.17*(1-sub));scene.fog.density=.0018+.028*sub;
+ scene.fog.color.setRGB(.11+.36*(1-sub),.31+.24*(1-sub),.40+.17*(1-sub));scene.fog.density=.0018+.013*sub/Math.max(.85,1.4/cam.aspect);
  hemi.intensity=2.2-.75*sub;key.intensity=3.1-2.0*sub;fill.intensity=1.2+.6*sub;
  sky.position.copy(cam.position);skyMat.uniforms.uTime.value=clock+idle;skyMat.uniforms.uSub.value=sub;
  U.uTime.value=clock+idle;U.uSub.value=sub;U.uShip.value.set(p.x,p.y,0);fieldAt(clock);
