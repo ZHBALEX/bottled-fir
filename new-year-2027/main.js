@@ -32,7 +32,7 @@ key.position.copy(sun).multiplyScalar(80);fill.position.set(18,17,30);scene.add(
  // One shadow map, updated only for the primary view, avoids multiplying
  // the cost during low-resolution water reflection/refraction passes.
  if(renderer.shadowMap){renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;renderer.shadowMap.autoUpdate=false;
-  key.castShadow=true;key.shadow.mapSize.set(innerWidth<750?1024:2048,innerWidth<750?1024:2048);Object.assign(key.shadow.camera,{left:-24,right:24,top:22,bottom:-22,near:3,far:115});
+  key.castShadow=true;key.shadow.mapSize.set(innerWidth<1200?1024:2048,innerWidth<1200?1024:2048);Object.assign(key.shadow.camera,{left:-24,right:24,top:22,bottom:-22,near:3,far:115});
   key.shadow.normalBias=.065;key.shadow.bias=-.00012;key.shadow.radius=2.2;key.shadow.camera.updateProjectionMatrix();
  }
  const rim=new T.DirectionalLight(0xb8dbe8,.40);rim.position.set(-15,9,12);scene.add(rim);
@@ -47,10 +47,15 @@ void main(){vec3 n=normalize(dir);float h=max(n.y,0.),s=max(dot(n,uSun),0.);vec3
 vec3 c=mix(storm,dawn,uDawn);c+=vec3(.96,.46,.18)*(pow(s,17.)*.48+pow(s,1200.)*4.5)*uDawn;
 vec2 p=n.xz/max(n.y+.16,.15)*2.7+vec2(uTime*.022,0.);
 float large=fbm(p),small=fbm(p*2.9+vec2(5.1,3.7));float density=smoothstep(.41,.68,large+.16*small+uStorm*.11)*smoothstep(-.03,.13,n.y);
+ // A second, lower cloud layer with advected detail and silhouette shadows.
+ vec2 p2=p*1.6+vec2(3.7,-2.1)-vec2(uTime*.012,0.);
+ float lower=fbm(p2),lowerEdge=smoothstep(.46,.70,lower+.08*small)*smoothstep(-.02,.20,n.y);
+ float layerShade=smoothstep(.25,.72,fbm(p2+vec2(-.13,.22)));
+ density=1.-(1.-density)*(1.-lowerEdge*.68);
 float lit=smoothstep(.35,.67,fbm(p+vec2(-.17,-.20))+.15*small);
 vec3 stormCloud=mix(vec3(.035,.063,.10),vec3(.22,.31,.40),lit);
 vec3 dayCloud=mix(vec3(.27,.33,.43),vec3(1.0,.81,.55),lit);
-vec3 cc=mix(stormCloud,dayCloud,uDawn);cc+=vec3(.27,.43,.58)*uFlash*.65;
+vec3 cc=mix(stormCloud,dayCloud,uDawn);cc=mix(cc,mix(vec3(.05,.082,.13),vec3(.64,.51,.36),uDawn)*( .72+.52*layerShade),lowerEdge*.62);cc+=vec3(.27,.43,.58)*uFlash*.65;
 c=mix(c,cc,density*.97);c+=vec3(.25,.38,.53)*uFlash*.30;
 float moon=pow(max(dot(n,normalize(vec3(-.36,.44,-.82))),0.),2100.);c+=vec3(.85,.91,1.)*moon*.85*(1.-uDawn)*(1.-density);
 vec3 water=mix(vec3(.009,.036,.071),vec3(.025,.26,.36),pow(max(n.y,0.),1.6));water+=vec3(.04,.14,.19)*pow(max(dot(n,normalize(vec3(-.28,1.,-.12))),0.),6.);
@@ -113,7 +118,7 @@ function cameraAt(t,p){
 }
 
 let clock=0,idle=0,playing=true,scrub=false,resume=false,dirty=true,last=null;
-try{const worker=new Worker('fluid-worker.js?v=8');worker.onmessage=e=>{if(!e.data.error){ocean.receive(e.data);dirty=true;}worker.terminate();};worker.onerror=()=>worker.terminate();worker.postMessage('build');}catch(e){/* Analytical wake fallback when workers unavailable. */}
+try{const worker=new Worker('fluid-worker.js?v=10');worker.onmessage=e=>{if(!e.data.error){ocean.receive(e.data);dirty=true;}worker.terminate();};worker.onerror=()=>worker.terminate();worker.postMessage('build');}catch(e){/* Analytical wake fallback when workers unavailable. */}
 function format(t){return '00:'+String(Math.floor(clamp(t,0,DURATION))).padStart(2,'0');}
 function setTime(t){clock=clamp(Number(t)||0,0,DURATION);idle=0;dirty=true;ocean.invalidate();}
 function setPlaying(v){playing=!!v;play.textContent=playing?'Ⅱ':'▶';play.setAttribute('aria-label',playing?'Pause':'Play');}
