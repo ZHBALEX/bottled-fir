@@ -1,0 +1,44 @@
+/* Small local forced free-surface model. Linear shallow-water wave equation,
+   not a 3-D multiphase solver. Snapshots are computed once in a worker.
+   World units are illustrative, not dimensional predictions for the real ER-3. */
+'use strict';
+const NX=97,NZ=73,DX=2/3,DZ=2/3,LX=64,LZ=48,DT=1/60,C=4.4,FPS=12,DURATION=36;
+const clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
+function sm(a,b,t){let q=clamp((t-a)/(b-a),0,1);return q*q*(3-2*q);}
+function pose(t){return {x:-22+1.65*t,y:-15+19*sm(5,15.5,t)+26*sm(15,30,t),pitch:.30*(sm(4,10,t)-sm(15.5,24,t))};}
+function calculate(){
+ const n=NX*NZ,h=new Float32Array(n),v=new Float32Array(n),foam=new Float32Array(n),src=new Float32Array(n),damp=new Float32Array(n),frames=DURATION*FPS+1;
+ const all=new Float32Array(frames*n),white=new Uint8Array(frames*n);
+ for(let j=1;j<NZ-1;j++)for(let i=1;i<NX-1;i++){let edge=Math.min(i,j,NX-1-i,NZ-1-j);damp[j*NX+i]=.20+2.8*Math.pow(Math.max(0,1-edge/11),2);}
+ const alpha=C*C/(DX*DX),every=60/FPS;let peak=0;
+ for(let step=1;step<=DURATION*60;step++){
+   const t=step*DT,p=pose(t),old=pose(t-DT),rise=(p.y-old.y)/DT;
+   // Pressure/displacement footprint moves along the wetted part of the hull.
+   // A signed bow/shoulder/trough source avoids a continuously injected mound.
+   const intersect=Math.exp(-Math.pow((p.y+1.1)/4.3,2)),active=intersect*(.60+Math.min(1.8,Math.abs(rise)*.45));
+   if(active>.0002){
+     let total=0,weight=0;
+     for(let j=1;j<NZ-1;j++)for(let i=1;i<NX-1;i++){
+       const k=j*NX+i,x=-LX*.5+i*DX-p.x,z=-LZ*.5+j*DZ;
+       const bow=Math.exp(-((x-5)*(x-5)/12+z*z/9));
+       const shoulder=Math.exp(-((x+1)*(x+1)/35+(Math.abs(z)-3.7)**2/3.2));
+       const trough=Math.exp(-((x+5)*(x+5)/52+z*z/18));
+       const w=Math.exp(-(x*x/65+z*z/26));
+       src[k]=active*(2.5*bow+1.8*shoulder-1.55*trough);total+=src[k];weight+=w;
+     }
+     const mean=total/Math.max(weight,1);
+     for(let j=1;j<NZ-1;j++)for(let i=1;i<NX-1;i++){let k=j*NX+i,x=-LX*.5+i*DX-p.x,z=-LZ*.5+j*DZ;src[k]-=mean*Math.exp(-(x*x/65+z*z/26));}
+   }else src.fill(0);
+   for(let j=1;j<NZ-1;j++)for(let i=1;i<NX-1;i++){
+     const k=j*NX+i,lap=h[k-1]+h[k+1]+h[k-NX]+h[k+NX]-4*h[k];
+     v[k]+=DT*(alpha*lap-damp[k]*v[k]+src[k]);
+     const slope=Math.hypot(h[k+1]-h[k-1],h[k+NX]-h[k-NX])/(2*DX);
+     foam[k]=Math.max(foam[k]*.986,clamp((slope-.21)*1.3+Math.max(0,-lap)*.65,0,1)*.34);
+   }
+   for(let k=0;k<n;k++){h[k]+=DT*v[k];peak=Math.max(peak,Math.abs(h[k]));}
+   if(step%every===0){const offset=step/every*n;all.set(h,offset);for(let k=0;k<n;k++)white[offset+k]=Math.round(255*clamp(foam[k],0,1));}
+ }
+ if(!Number.isFinite(peak)||peak>20)throw Error('Unstable local free surface');
+ return {nx:NX,nz:NZ,lx:LX,lz:LZ,fps:FPS,frames,height:all,foam:white,peak};
+}
+self.onmessage=()=>{try{const result=calculate();self.postMessage(result,[result.height.buffer,result.foam.buffer]);}catch(e){self.postMessage({error:String(e)});}};
