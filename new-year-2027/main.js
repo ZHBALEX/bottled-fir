@@ -7,10 +7,35 @@ const clamp=T.MathUtils.clamp,sm=(a,b,t)=>T.MathUtils.smoothstep(t,a,b);
 const pose=PATH.pose;
 let renderer;
 try{renderer=new T.WebGLRenderer({antialias:true,alpha:false,powerPreference:'high-performance'});}catch(e){loading.textContent='This experience requires WebGL 2. Please try another browser.';return;}
-renderer.setPixelRatio(Math.min(devicePixelRatio||1,innerWidth<750?1.25:1.6));renderer.setSize(innerWidth,innerHeight);renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.02;renderer.outputColorSpace=T.SRGBColorSpace;doc.body.prepend(renderer.domElement);
+renderer.setPixelRatio(Math.min(devicePixelRatio||1,innerWidth<750?1.25:1.6));renderer.setSize(innerWidth,innerHeight);renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=.97;renderer.outputColorSpace=T.SRGBColorSpace;doc.body.prepend(renderer.domElement);
 const scene=new T.Scene(),cam=new T.PerspectiveCamera(43,innerWidth/innerHeight,.15,650);
 const sun=new T.Vector3(-.55,.18,-.78).normalize(),hemi=new T.HemisphereLight(0xd4edfa,0x607787,2.2),key=new T.DirectionalLight(0xffe0b3,3.1),fill=new T.DirectionalLight(0xa4d9ef,1.25);
-key.position.copy(sun).multiplyScalar(80);fill.position.set(30,15,40);scene.add(hemi,key,fill);
+key.position.copy(sun).multiplyScalar(80);fill.position.set(18,17,30);scene.add(hemi,key,fill,key.target);
+ // Procedural HDR reflection environment. Unlike a colored ambient light,
+ // this provides broad metallic reflections and a directional sky gradient.
+ let envRT=null;
+ if(renderer.isWebGLRenderer&&T.PMREMGenerator){
+  try{
+   const W=256,H=128,data=new Uint16Array(W*H*4),half=T.DataUtils.toHalfFloat;
+   for(let j=0;j<H;j++)for(let i=0;i<W;i++){
+    const phi=(i+.5)/W*2*Math.PI,theta=(j+.5)/H*Math.PI,y=Math.cos(theta),x=Math.sin(theta)*Math.cos(phi),z=Math.sin(theta)*Math.sin(phi);
+    const h=Math.max(0,y),horizon=Math.exp(-Math.abs(y)*7),broad=Math.pow(Math.max(0,.37*x+.82*y+.44*z),11)*2.1;
+    const gleam=Math.pow(Math.max(0,-.5*x+.35*y-.79*z),64)*4.4;
+    const base=y>=0?[.20+.30*h+.29*horizon,.29+.38*h+.22*horizon,.40+.42*h+.13*horizon]:[.055+.08*horizon,.095+.09*horizon,.13+.08*horizon];
+    const k=(j*W+i)*4;data[k]=half(base[0]+broad*.84+gleam*1.0);data[k+1]=half(base[1]+broad*.94+gleam*.73);data[k+2]=half(base[2]+broad+gleam*.44);data[k+3]=half(1);
+   }
+   const tex=new T.DataTexture(data,W,H,T.RGBAFormat,T.HalfFloatType);tex.mapping=T.EquirectangularReflectionMapping;tex.colorSpace=T.LinearSRGBColorSpace;tex.minFilter=tex.magFilter=T.LinearFilter;tex.needsUpdate=true;
+   const pmrem=new T.PMREMGenerator(renderer);envRT=pmrem.fromEquirectangular(tex);scene.environment=envRT.texture;scene.environmentIntensity=.75;pmrem.dispose();tex.dispose();
+  }catch(e){console.warn('Environment prefilter unavailable',e);}
+ }
+ // Self-shadowing of the ER-3 is deliberately limited to the ship's bounds.
+ // One shadow map, updated only for the primary view, avoids multiplying
+ // the cost during low-resolution water reflection/refraction passes.
+ if(renderer.shadowMap){renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;renderer.shadowMap.autoUpdate=false;
+  key.castShadow=true;key.shadow.mapSize.set(innerWidth<750?1024:2048,innerWidth<750?1024:2048);Object.assign(key.shadow.camera,{left:-24,right:24,top:22,bottom:-22,near:3,far:115});
+  key.shadow.normalBias=.065;key.shadow.bias=-.00012;key.shadow.radius=2.2;key.shadow.camera.updateProjectionMatrix();
+ }
+ const rim=new T.DirectionalLight(0xb8dbe8,.40);rim.position.set(-15,9,12);scene.add(rim);
 const ship=globalThis.createER3(T);scene.add(ship);const environment=globalThis.createVoyageWorld(T,scene);scene.fog=new T.FogExp2(0x0b5370,.028);
 const noiseGL=`
 float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
@@ -103,9 +128,10 @@ const fogSea=new T.Color(0x14566b),fogStorm=new T.Color(0x425a70),fogDawn=new T.
 function setupMedium(view,sub,w){
  scene.fog.color.copy(fogStorm).lerp(fogDawn,w.dawn).lerp(fogSea,sub);
  scene.fog.density=(.0048-.0026*w.dawn)*(1-sub)+.016*sub/Math.max(.85,1.4/cam.aspect);
- hemi.color.setHex(sub>.5?0xa5dae6:0xc3d9ed);hemi.intensity=1.45-.34*sub+.6*w.dawn;
- key.color.setHex(sub>.5?0x8ac7d9:0xffd7a0);key.intensity=(1.3+2.5*w.dawn)*(1-sub)+.8*sub+3.4*w.flash;
- fill.intensity=1.0+.5*sub+.32*w.dawn;
+ hemi.color.setHex(sub>.5?0x84b7c4:0xa3bdcf);hemi.groundColor.setHex(sub>.5?0x193b48:0x35414b);hemi.intensity=.88-.32*sub+.26*w.dawn;
+ key.color.setHex(sub>.5?0x8ec9d6:0xffd1a0);key.intensity=(1.55+2.8*w.dawn)*(1-sub)+1.7*sub+3.2*w.flash;
+ fill.intensity=.52+.40*sub+.18*w.dawn;rim.intensity=.22+.48*sub+.24*w.dawn;
+ scene.environmentIntensity=.53+.25*w.dawn+.03*sub;
  sky.position.copy(view.position);skyMat.uniforms.uSub.value=sub;
 }
 function draw(dt){
@@ -113,6 +139,7 @@ function draw(dt){
  const p=pose(clock),w=PATH.weather(clock),motion=clock+idle;
  ship.position.set(p.x+Math.min(idle,30)*.35,p.y+.09*Math.sin(clock*1.3+idle),0);ship.rotation.set(p.roll+.012*Math.sin(idle*.5),0,p.pitch);ship.userData.animate(motion,w.air,w.deploy);
  p.x=ship.position.x;cameraAt(clock,p);const sub=1-sm(-1.3,1.3,cam.position.y);
+ key.target.position.copy(ship.position);key.target.updateMatrixWorld(true);key.position.copy(ship.position).addScaledVector(sun,65);key.updateMatrixWorld(true);
  skyMat.uniforms.uTime.value=motion;skyMat.uniforms.uStorm.value=w.storm;skyMat.uniforms.uDawn.value=w.dawn;skyMat.uniforms.uFlash.value=w.flash;
  setupMedium(cam,sub,w);environment.update(motion,cam,sub,w);
  ocean.update(clock,w,p,cam,sub);ocean.U.time.value=motion;
@@ -122,7 +149,7 @@ function draw(dt){
  environment.world.visible=true;environment.setMedium(sub);floor.visible=sub>.01;setupMedium(cam,sub,w);
  if(!scrub)seek.value=String(clock);seek.style.setProperty('--progress',(100*clock/DURATION).toFixed(2)+'%');elapsed.textContent=format(clock);
  phase.textContent=clock<8?'01 / ABYSS':clock<15?'02 / STORM LAUNCH':clock<25?'03 / SURFACE SKIM':clock<40?'04 / SKY ASCENT':'05 / NEW HORIZON';
- greeting.classList.toggle('show',clock>=40);renderer.render(scene,cam);dirty=false;
+ greeting.classList.toggle('show',clock>=40);if(renderer.shadowMap){renderer.shadowMap.needsUpdate=!scrub;}renderer.render(scene,cam);dirty=false;
 }
 function loop(now){requestAnimationFrame(loop);const dt=last===null?0:Math.min(.20,Math.max(0,(now-last)/1000));last=now;if(playing||scrub||dirty)draw(dt);}
 window.addEventListener('resize',()=>{cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();renderer.setPixelRatio(Math.min(devicePixelRatio||1,innerWidth<750?1.25:1.6));renderer.setSize(innerWidth,innerHeight);sprayMat.uniforms.ratio.value=renderer.getPixelRatio();ocean.resize(innerWidth,innerHeight);dirty=true;});
